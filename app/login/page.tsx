@@ -34,6 +34,7 @@ import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { ApiRequestError } from "@/lib/api";
 import { validateEmail } from "@/lib/auth-validation";
+import { sanitizeRedirectPath } from "@/lib/auth-roles";
 
 interface LoginErrors {
   email?: string;
@@ -49,6 +50,7 @@ export default function LoginPage() {
   const [rememberMe, setRememberMe] = useState(false);
   const [errors, setErrors] = useState<LoginErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
+  const [redirectTo, setRedirectTo] = useState<string | null>(null);
   const oauthNoticeHandled = useRef(false);
 
   // The backend redirects failed Google logins here with ?error=&message=.
@@ -60,15 +62,19 @@ export default function LoginPage() {
     // the synchronous effect body and avoids a hydration mismatch.
     void Promise.resolve().then(() => {
       const params = new URLSearchParams(window.location.search);
-      if (!params.get("error")) return;
 
-      const backendMessage = params.get("message");
-      const message =
-        backendMessage && backendMessage.length <= 300
-          ? backendMessage
-          : "Google sign-in could not be completed. Please try again.";
-      setFormError(message);
-      toast.error(message);
+      if (params.get("error")) {
+        const backendMessage = params.get("message");
+        const message =
+          backendMessage && backendMessage.length <= 300
+            ? backendMessage
+            : "Google sign-in could not be completed. Please try again.";
+        setFormError(message);
+        toast.error(message);
+      }
+
+      const destination = sanitizeRedirectPath(params.get("next"));
+      if (destination) setRedirectTo(destination);
     });
   }, []);
 
@@ -91,7 +97,7 @@ export default function LoginPage() {
       const user = await login({ email: email.trim(), password });
       const firstName = user.name.trim().split(" ")[0] || "there";
       toast.success(`Welcome back, ${firstName}!`);
-      router.push("/");
+      router.push(redirectTo ?? "/");
     } catch (error) {
       const message =
         error instanceof ApiRequestError

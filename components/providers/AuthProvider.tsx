@@ -6,10 +6,11 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import type { ReactNode } from "react";
-import { authApi } from "@/lib/api";
+import { ApiRequestError, authApi } from "@/lib/api";
 import type {
   LoginPayload,
   PublicUser,
@@ -39,23 +40,67 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<PublicUser | null>(null);
   const [status, setStatus] = useState<AuthStatus>("loading");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const refreshPromiseRef = useRef<Promise<PublicUser | null> | null>(null);
+  const restorePromiseRef = useRef<Promise<PublicUser | null> | null>(null);
+
+  // Rotate the refresh token once, even if several components ask at the same time.
+  const refreshSession = useCallback(async () => {
+    if (refreshPromiseRef.current) return refreshPromiseRef.current;
+    setIsSubmitting(true);
+
+    const attempt = (async () => {
+      try {
+        const data = await authApi.refresh();
+        setUser(data.user);
+        setStatus("authenticated");
+        return data.user;
+      } catch {
+        setUser(null);
+        setStatus("unauthenticated");
+        return null;
+      }
+    })();
+
+    refreshPromiseRef.current = attempt;
+    try {
+      return await attempt;
+    } finally {
+      refreshPromiseRef.current = null;
+      setIsSubmitting(false);
+    }
+  }, []);
 
   // Access tokens live in HTTP-only cookies, so the browser cannot read them.
   // Asking /api/auth/me is the only way to restore a session (e.g. after a reload
-  // or after the Google OAuth redirect). This is the single source of truth.
+  // or after the Google OAuth redirect). An expired access token is handled by
+  // the existing refresh endpoint, never by client-side token storage.
   const restoreSession = useCallback(async () => {
+    if (restorePromiseRef.current) return restorePromiseRef.current;
+
+    const attempt = (async () => {
+      try {
+        const data = await authApi.getMe();
+        setUser(data.user);
+        setStatus("authenticated");
+        return data.user;
+      } catch (error) {
+        if (error instanceof ApiRequestError && error.status === 401) {
+          const refreshed = await refreshSession();
+          if (refreshed) return refreshed;
+        }
+        setUser(null);
+        setStatus("unauthenticated");
+        return null;
+      }
+    })();
+
+    restorePromiseRef.current = attempt;
     try {
-      const data = await authApi.getMe();
-      setUser(data.user);
-      setStatus("authenticated");
-      return data.user;
-    } catch {
-      // No valid cookie (or the API is offline): treat as a signed-out visitor.
-      setUser(null);
-      setStatus("unauthenticated");
-      return null;
+      return await attempt;
+    } finally {
+      restorePromiseRef.current = null;
     }
-  }, []);
+  }, [refreshSession]);
 
   useEffect(() => {
     // Defer to a microtask so the initial state update does not happen
@@ -100,22 +145,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // never keeps showing an account the user asked to sign out of.
       setUser(null);
       setStatus("unauthenticated");
-      setIsSubmitting(false);
-    }
-  }, []);
-
-  const refreshSession = useCallback(async () => {
-    setIsSubmitting(true);
-    try {
-      const data = await authApi.refresh();
-      setUser(data.user);
-      setStatus("authenticated");
-      return data.user;
-    } catch {
-      setUser(null);
-      setStatus("unauthenticated");
-      return null;
-    } finally {
       setIsSubmitting(false);
     }
   }, []);
