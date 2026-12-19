@@ -29,6 +29,8 @@ interface AuthContextValue {
   register: (details: RegisterPayload) => Promise<PublicUser>;
   logout: () => Promise<void>;
   refreshSession: () => Promise<PublicUser | null>;
+  /** Re-verify the session with GET /api/auth/me and update this provider's state. */
+  restoreSession: () => Promise<PublicUser | null>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -39,31 +41,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Access tokens live in HTTP-only cookies, so the browser cannot read them.
-  // Asking /api/auth/me on first mount is how we restore a session after a reload.
-  useEffect(() => {
-    let isMounted = true;
-
-    async function restoreSession() {
-      try {
-        const data = await authApi.getMe();
-        if (isMounted) {
-          setUser(data.user);
-          setStatus("authenticated");
-        }
-      } catch {
-        // No valid cookie (or the API is offline): start as a signed-out visitor.
-        if (isMounted) {
-          setUser(null);
-          setStatus("unauthenticated");
-        }
-      }
+  // Asking /api/auth/me is the only way to restore a session (e.g. after a reload
+  // or after the Google OAuth redirect). This is the single source of truth.
+  const restoreSession = useCallback(async () => {
+    try {
+      const data = await authApi.getMe();
+      setUser(data.user);
+      setStatus("authenticated");
+      return data.user;
+    } catch {
+      // No valid cookie (or the API is offline): treat as a signed-out visitor.
+      setUser(null);
+      setStatus("unauthenticated");
+      return null;
     }
-
-    void restoreSession();
-    return () => {
-      isMounted = false;
-    };
   }, []);
+
+  useEffect(() => {
+    // Defer to a microtask so the initial state update does not happen
+    // synchronously inside the effect body.
+    void Promise.resolve().then(restoreSession);
+  }, [restoreSession]);
 
   const login = useCallback(async (credentials: LoginPayload) => {
     setIsSubmitting(true);
@@ -132,8 +130,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       register,
       logout,
       refreshSession,
+      restoreSession,
     }),
-    [user, status, isSubmitting, login, register, logout, refreshSession]
+    [user, status, isSubmitting, login, register, logout, refreshSession, restoreSession]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

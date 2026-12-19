@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { toast } from "sonner";
 import { ArrowRight, Mail, ShieldCheck } from "lucide-react";
@@ -49,6 +49,28 @@ export default function LoginPage() {
   const [rememberMe, setRememberMe] = useState(false);
   const [errors, setErrors] = useState<LoginErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
+  const oauthNoticeHandled = useRef(false);
+
+  // The backend redirects failed Google logins here with ?error=&message=.
+  useEffect(() => {
+    if (oauthNoticeHandled.current) return;
+    oauthNoticeHandled.current = true;
+
+    // Read the URL in an async continuation; this keeps state updates out of
+    // the synchronous effect body and avoids a hydration mismatch.
+    void Promise.resolve().then(() => {
+      const params = new URLSearchParams(window.location.search);
+      if (!params.get("error")) return;
+
+      const backendMessage = params.get("message");
+      const message =
+        backendMessage && backendMessage.length <= 300
+          ? backendMessage
+          : "Google sign-in could not be completed. Please try again.";
+      setFormError(message);
+      toast.error(message);
+    });
+  }, []);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

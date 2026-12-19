@@ -7,6 +7,7 @@ import type { FormEvent } from "react";
 import { toast } from "sonner";
 import { ArrowRight, ImageIcon, Mail, Store, UserRound } from "lucide-react";
 import { AuthShell } from "@/components/auth/AuthShell";
+import { GoogleButton } from "@/components/auth/GoogleButton";
 import { PasswordField } from "@/components/auth/PasswordField";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { Badge } from "@/components/ui/badge";
@@ -21,6 +22,7 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
 import { ApiRequestError } from "@/lib/api";
 import type { RegisterRole } from "@/lib/auth-types";
@@ -326,6 +328,16 @@ export default function RegisterPage() {
               Admin accounts are never created through public registration.
             </p>
           </form>
+
+          <div className="my-6 flex items-center gap-3">
+            <Separator className="flex-1" />
+            <span className="text-xs tracking-wide text-muted-foreground uppercase">
+              or
+            </span>
+            <Separator className="flex-1" />
+          </div>
+
+          <GoogleButton />
         </CardContent>
 
         <CardFooter className="justify-center pt-6 text-sm text-muted-foreground">

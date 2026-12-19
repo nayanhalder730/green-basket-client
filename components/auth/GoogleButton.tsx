@@ -1,20 +1,19 @@
 "use client";
 
-import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { API_BASE_URL } from "@/lib/api";
 
-/** Visual placeholder only — the real OAuth redirect is wired in Phase 3. */
+/** A real link to the backend, which owns the OAuth state and credentials. */
 export function GoogleButton() {
+  const googleUrl = `${API_BASE_URL}/api/auth/google`;
+
   return (
     <Button
-      type="button"
+      render={<a href={googleUrl} />}
       variant="outline"
       size="lg"
       className="h-11 w-full gap-3"
-      aria-label="Continue with Google (coming soon)"
-      onClick={() =>
-        toast.info("Google sign-in is coming soon. Please use email and password for now.")
-      }
+      aria-label="Continue with Google"
     >
       <svg aria-hidden="true" viewBox="0 0 24 24" className="size-4">
         <path
