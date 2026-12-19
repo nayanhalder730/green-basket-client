@@ -36,14 +36,11 @@ export interface PublicUser {
   updatedAt: string;
 }
 
-/** The API rejects attempts to register an admin, so only these two roles are allowed. */
-export type RegisterRole = Extract<UserRole, "customer" | "store_manager">;
-
+/** Public registration always creates a customer; privileged roles are never accepted. */
 export interface RegisterPayload {
   name: string;
   email: string;
   password: string;
-  role?: RegisterRole;
 }
 
 export interface LoginPayload {

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { toast } from "sonner";
-import { ArrowRight, ImageIcon, Mail, Store, UserRound } from "lucide-react";
+import { ArrowRight, ImageIcon, Mail, UserRound } from "lucide-react";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { GoogleButton } from "@/components/auth/GoogleButton";
 import { PasswordField } from "@/components/auth/PasswordField";
@@ -23,9 +23,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
-import { cn } from "@/lib/utils";
 import { ApiRequestError } from "@/lib/api";
-import type { RegisterRole } from "@/lib/auth-types";
 import {
   validateConfirmPassword,
   validateEmail,
@@ -51,7 +49,6 @@ export default function RegisterPage() {
   const [photoUrl, setPhotoUrl] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [role, setRole] = useState<RegisterRole>("customer");
   const [errors, setErrors] = useState<RegisterErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -82,13 +79,12 @@ export default function RegisterPage() {
     }
 
     try {
-      // The photo URL is a UI preference for now. The current register API
-      // accepts only name, email, password and role, so we do not invent a field.
+      // The photo URL is a UI preference for now. Public registration always
+      // creates a customer, so no role is sent to the API.
       await register({
         name: name.trim(),
         email: email.trim(),
         password,
-        role,
       });
       toast.success("Account created. Sign in to start shopping!");
       router.push("/login");
@@ -103,26 +99,6 @@ export default function RegisterPage() {
       toast.error(message);
     }
   }
-
-  const roleOptions: {
-    value: RegisterRole;
-    title: string;
-    description: string;
-    icon: typeof UserRound;
-  }[] = [
-    {
-      value: "customer",
-      title: "Customer",
-      description: "Shop groceries",
-      icon: UserRound,
-    },
-    {
-      value: "store_manager",
-      title: "Store Manager",
-      description: "Manage a store",
-      icon: Store,
-    },
-  ];
 
   return (
     <AuthShell>
@@ -239,48 +215,6 @@ export default function RegisterPage() {
               )}
             </div>
 
-            <fieldset disabled={isSubmitting}>
-              <legend className="text-sm leading-none font-medium">I am joining as</legend>
-              <div className="mt-2 grid grid-cols-2 gap-3">
-                {roleOptions.map(({ value, title, description, icon: Icon }) => {
-                  const selected = role === value;
-                  return (
-                    <label
-                      key={value}
-                      className={cn(
-                        "flex cursor-pointer items-center gap-3 rounded-lg border p-3 transition-colors",
-                        selected
-                          ? "border-emerald-600 bg-emerald-50 ring-1 ring-emerald-600/30 dark:bg-emerald-500/10"
-                          : "border-border hover:bg-muted/60"
-                      )}
-                    >
-                      <input
-                        type="radio"
-                        name="role"
-                        value={value}
-                        checked={selected}
-                        onChange={() => setRole(value)}
-                        className="size-4 accent-emerald-600"
-                      />
-                      <Icon
-                        className={cn(
-                          "size-4 shrink-0",
-                          selected ? "text-emerald-600" : "text-muted-foreground"
-                        )}
-                        aria-hidden="true"
-                      />
-                      <span className="grid gap-0.5">
-                        <span className="text-sm font-medium">{title}</span>
-                        <span className="text-xs text-muted-foreground">
-                          {description}
-                        </span>
-                      </span>
-                    </label>
-                  );
-                })}
-              </div>
-            </fieldset>
-
             <PasswordField
               id="register-password"
               label="Password"
@@ -325,7 +259,8 @@ export default function RegisterPage() {
             </Button>
 
             <p className="text-center text-xs text-muted-foreground">
-              Admin accounts are never created through public registration.
+              Public registration creates customer accounts only. Store managers
+              are assigned by an administrator.
             </p>
           </form>
 
