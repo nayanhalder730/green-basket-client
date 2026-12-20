@@ -38,7 +38,11 @@ export function isRoleAllowed(
 /** Only allow internal dashboard paths as post-login destinations. */
 export function sanitizeRedirectPath(value: string | null | undefined): string | null {
   if (typeof value !== "string" || !value) return null;
-  if (!value.startsWith("/dashboard/")) return null;
-  if (value.startsWith("//") || value.includes("\\")) return null;
-  return value;
+  if (value === "/dashboard" || value.startsWith("/dashboard/")) {
+    if (value.startsWith("//") || value.includes("\\") || value.includes("..")) {
+      return null;
+    }
+    return value;
+  }
+  return null;
 }

@@ -40,13 +40,16 @@ test("role guards reject cross-role access", () => {
 });
 
 test("post-login redirect only accepts internal dashboard paths", () => {
+  assert.equal(sanitizeRedirectPath("/dashboard"), "/dashboard");
   assert.equal(sanitizeRedirectPath("/dashboard/customer"), "/dashboard/customer");
   assert.equal(sanitizeRedirectPath("/dashboard/admin"), "/dashboard/admin");
+  assert.equal(sanitizeRedirectPath("/dashboard/store-manager"), "/dashboard/store-manager");
   assert.equal(sanitizeRedirectPath(null), null);
   assert.equal(sanitizeRedirectPath(""), null);
   assert.equal(sanitizeRedirectPath("https://evil.example.com"), null);
   assert.equal(sanitizeRedirectPath("//evil.example.com"), null);
   assert.equal(sanitizeRedirectPath("/\\evil"), null);
+  assert.equal(sanitizeRedirectPath("/dashboard/../login"), null);
   assert.equal(sanitizeRedirectPath("/login"), null);
 });
 
