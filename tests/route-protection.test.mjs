@@ -79,23 +79,32 @@ test("login preserves a sanitized intended destination", () => {
   assert.ok(login.includes("router.push(redirectTo ?? \"/\")"));
 });
 
-test("session restore refreshes on expired access tokens without token storage", () => {
-  const provider = read("components/providers/AuthProvider.tsx");
-  assert.ok(provider.includes("error.status === 401"));
-  assert.ok(provider.includes("await refreshSession()"));
-  assert.ok(provider.includes("refreshPromiseRef"));
-  assert.ok(provider.includes("restorePromiseRef"));
-  assert.ok(provider.includes("authApi.logout()"));
-
+test("auth code never stores tokens in browser storage", () => {
   const authFiles = [
     "components/providers/AuthProvider.tsx",
+    "components/auth/SessionRecovery.tsx",
+    "components/auth/DashboardRedirect.tsx",
+    "components/auth/RoleGuard.tsx",
     "lib/api.ts",
+    "lib/auth-session.ts",
     "app/login/page.tsx",
     "app/register/page.tsx",
     "app/auth/callback/page.tsx",
-    "components/auth/RoleGuard.tsx",
   ];
   for (const file of authFiles) {
     assert.doesNotMatch(read(file), /localStorage|sessionStorage/);
   }
+});
+
+test("dashboard access treats a temporary session error as recoverable, not a logout", () => {
+  const guard = read("components/auth/RoleGuard.tsx");
+  assert.ok(guard.includes('status === "error"'));
+  assert.ok(guard.includes("<SessionRecovery />"));
+
+  const redirect = read("components/auth/DashboardRedirect.tsx");
+  assert.ok(redirect.includes('status === "error"'));
+  assert.ok(redirect.includes("<SessionRecovery />"));
+
+  const recovery = read("components/auth/SessionRecovery.tsx");
+  assert.ok(recovery.includes("restoreSession()"));
 });

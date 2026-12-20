@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { LoaderCircle, ShieldCheck } from "lucide-react";
 import { AuthShell } from "@/components/auth/AuthShell";
+import { SessionRecovery } from "@/components/auth/SessionRecovery";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -75,7 +76,7 @@ export function RoleGuard({ allow, currentPath, children }: RoleGuardProps) {
     status === "authenticated" && user !== null && isRoleAllowed(user.role, allow);
 
   useEffect(() => {
-    if (status === "loading") return;
+    if (status === "loading" || status === "error") return;
 
     if (status === "unauthenticated" || !user) {
       const destination = sanitizeRedirectPath(currentPath) ?? "/dashboard";
@@ -88,6 +89,7 @@ export function RoleGuard({ allow, currentPath, children }: RoleGuardProps) {
     }
   }, [status, user, allow, currentPath, router]);
 
+  if (status === "error") return <SessionRecovery />;
   if (!allowed) return <AccessLoading />;
   return <>{children}</>;
 }
