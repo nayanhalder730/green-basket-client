@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { DashboardShell } from "@/components/auth/DashboardShell";
 import { RoleGuard } from "@/components/auth/RoleGuard";
 import { ADMIN_DASHBOARD, ADMIN_ONLY } from "@/lib/auth-roles";
 
@@ -9,7 +10,7 @@ export default function AdminDashboardLayout({
 }) {
   return (
     <RoleGuard allow={ADMIN_ONLY} currentPath={ADMIN_DASHBOARD}>
-      {children}
+      <DashboardShell>{children}</DashboardShell>
     </RoleGuard>
   );
 }

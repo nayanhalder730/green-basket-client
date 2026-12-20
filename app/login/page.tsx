@@ -9,6 +9,7 @@ import { ArrowRight, Mail, ShieldCheck } from "lucide-react";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { GoogleButton } from "@/components/auth/GoogleButton";
 import { PasswordField } from "@/components/auth/PasswordField";
+import { AccessLoading } from "@/components/auth/RoleGuard";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -34,7 +35,11 @@ import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { ApiRequestError } from "@/lib/api";
 import { validateEmail } from "@/lib/auth-validation";
-import { sanitizeRedirectPath } from "@/lib/auth-roles";
+import {
+  resolveAuthenticatedLoginRedirect,
+  resolvePostLoginDestination,
+  sanitizeRedirectPath,
+} from "@/lib/auth-roles";
 
 interface LoginErrors {
   email?: string;
@@ -43,7 +48,7 @@ interface LoginErrors {
 
 export default function LoginPage() {
   const router = useRouter();
-  const { login, isSubmitting } = useAuth();
+  const { login, isSubmitting, status, user } = useAuth();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -52,6 +57,8 @@ export default function LoginPage() {
   const [formError, setFormError] = useState<string | null>(null);
   const [redirectTo, setRedirectTo] = useState<string | null>(null);
   const oauthNoticeHandled = useRef(false);
+  const authenticatedRedirectHandled = useRef(false);
+  const loginAttemptInFlight = useRef(false);
 
   // The backend redirects failed Google logins here with ?error=&message=.
   useEffect(() => {
@@ -78,6 +85,22 @@ export default function LoginPage() {
     });
   }, []);
 
+  // An already-authenticated visitor should not stay on the login form. A login
+  // just submitted from this page redirects to its resolved destination below
+  // instead, so we never overwrite a preserved intended destination here.
+  useEffect(() => {
+    if (loginAttemptInFlight.current) return;
+    if (authenticatedRedirectHandled.current) return;
+
+    const redirectPath = resolveAuthenticatedLoginRedirect(
+      status === "authenticated" ? user : null
+    );
+    if (!redirectPath) return;
+
+    authenticatedRedirectHandled.current = true;
+    router.replace(redirectPath);
+  }, [status, user, router]);
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setFormError(null);
@@ -94,11 +117,14 @@ export default function LoginPage() {
     }
 
     try {
+      loginAttemptInFlight.current = true;
       const user = await login({ email: email.trim(), password });
+      const destination = resolvePostLoginDestination(user.role, redirectTo);
       const firstName = user.name.trim().split(" ")[0] || "there";
       toast.success(`Welcome back, ${firstName}!`);
-      router.push(redirectTo ?? "/");
+      router.replace(destination);
     } catch (error) {
+      loginAttemptInFlight.current = false;
       const message =
         error instanceof ApiRequestError
           ? error.status === 0
@@ -108,6 +134,12 @@ export default function LoginPage() {
       setFormError(message);
       toast.error(message);
     }
+  }
+
+  // While an authenticated session is being redirected to its dashboard, keep
+  // the login form out of view so it cannot be submitted again.
+  if (status === "authenticated" && user) {
+    return <AccessLoading />;
   }
 
   return (

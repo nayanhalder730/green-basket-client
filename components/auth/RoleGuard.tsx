@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import type { ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { LoaderCircle, ShieldCheck } from "lucide-react";
@@ -72,6 +72,7 @@ export function AccessLoading() {
 export function RoleGuard({ allow, currentPath, children }: RoleGuardProps) {
   const { status, user } = useAuth();
   const router = useRouter();
+  const wasAuthenticated = useRef(false);
   const allowed =
     status === "authenticated" && user !== null && isRoleAllowed(user.role, allow);
 
@@ -79,10 +80,18 @@ export function RoleGuard({ allow, currentPath, children }: RoleGuardProps) {
     if (status === "loading" || status === "error") return;
 
     if (status === "unauthenticated" || !user) {
+      // After a confirmed sign-out, go straight to the login page. Only a
+      // direct unauthenticated visit needs the intended destination preserved.
+      if (wasAuthenticated.current) {
+        router.replace("/login");
+        return;
+      }
       const destination = sanitizeRedirectPath(currentPath) ?? "/dashboard";
       router.replace(`/login?next=${encodeURIComponent(destination)}`);
       return;
     }
+
+    wasAuthenticated.current = true;
 
     if (!isRoleAllowed(user.role, allow)) {
       router.replace(getDashboardPath(user.role));

@@ -24,8 +24,45 @@ export const STORE_MANAGER_ONLY: readonly UserRole[] = Object.freeze([
 ]);
 export const ADMIN_ONLY: readonly UserRole[] = Object.freeze([ROLES.ADMIN]);
 
+const ROLE_LABELS: Readonly<Record<UserRole, string>> = Object.freeze({
+  [ROLES.CUSTOMER]: "Customer",
+  [ROLES.STORE_MANAGER]: "Store manager",
+  [ROLES.ADMIN]: "Admin",
+});
+
+export function getRoleLabel(role: UserRole): string {
+  return ROLE_LABELS[role] ?? "Member";
+}
+
 export function getDashboardPath(role: UserRole): string {
   return DASHBOARD_PATHS[role] ?? CUSTOMER_DASHBOARD;
+}
+
+/**
+ * Resolves where to send a user after login. A safe dashboard destination that
+ * belongs to the user's own role (or the role-neutral /dashboard index) is
+ * preserved; anything invalid, cross-role, or otherwise unsafe falls back to
+ * the user's role dashboard.
+ */
+export function resolvePostLoginDestination(
+  role: UserRole,
+  requestedPath: string | null | undefined
+): string {
+  const fallback = getDashboardPath(role);
+  const safePath = sanitizeRedirectPath(requestedPath);
+  if (!safePath) return fallback;
+
+  const pathname = safePath.split(/[?#]/, 1)[0];
+  if (pathname === "/dashboard" || pathname === fallback) return fallback;
+  if (pathname.startsWith(`${fallback}/`)) return safePath;
+  return fallback;
+}
+
+/** Redirect target for an already-authenticated visitor on the login page. */
+export function resolveAuthenticatedLoginRedirect(
+  user: { role: UserRole } | null
+): string | null {
+  return user ? getDashboardPath(user.role) : null;
 }
 
 export function isRoleAllowed(

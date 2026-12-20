@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { DashboardShell } from "@/components/auth/DashboardShell";
 import { RoleGuard } from "@/components/auth/RoleGuard";
 import { CUSTOMER_DASHBOARD, CUSTOMER_ONLY } from "@/lib/auth-roles";
 
@@ -9,7 +10,7 @@ export default function CustomerDashboardLayout({
 }) {
   return (
     <RoleGuard allow={CUSTOMER_ONLY} currentPath={CUSTOMER_DASHBOARD}>
-      {children}
+      <DashboardShell>{children}</DashboardShell>
     </RoleGuard>
   );
 }

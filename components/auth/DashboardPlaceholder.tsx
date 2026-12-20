@@ -6,7 +6,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { AuthShell } from "@/components/auth/AuthShell";
 
 /** Temporary safe destination until the real dashboard UI is built. */
 export function DashboardPlaceholder({
@@ -19,10 +18,13 @@ export function DashboardPlaceholder({
   description: string;
 }) {
   return (
-    <AuthShell>
-      <Card className="gap-0">
+    <section className="flex flex-1 items-center justify-center px-5 py-10 sm:px-8">
+      <Card className="w-full max-w-3xl gap-0">
         <CardHeader className="gap-3 pb-6">
-          <Badge variant="secondary" className="w-fit">
+          <Badge
+            variant="secondary"
+            className="w-fit bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300"
+          >
             {label}
           </Badge>
           <CardTitle className="text-2xl">{title}</CardTitle>
@@ -35,6 +37,6 @@ export function DashboardPlaceholder({
           </p>
         </CardContent>
       </Card>
-    </AuthShell>
+    </section>
   );
 }

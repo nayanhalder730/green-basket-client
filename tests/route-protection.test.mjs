@@ -12,7 +12,10 @@ import {
   STORE_MANAGER_DASHBOARD,
   STORE_MANAGER_ONLY,
   getDashboardPath,
+  getRoleLabel,
   isRoleAllowed,
+  resolveAuthenticatedLoginRedirect,
+  resolvePostLoginDestination,
   sanitizeRedirectPath,
 } from "../lib/auth-roles.ts";
 
@@ -53,7 +56,91 @@ test("post-login redirect only accepts internal dashboard paths", () => {
   assert.equal(sanitizeRedirectPath("/login"), null);
 });
 
-test("dashboard layouts use the correct role guard", () => {
+test("each role gets its own default dashboard redirect", () => {
+  assert.equal(resolvePostLoginDestination("customer", null), CUSTOMER_DASHBOARD);
+  assert.equal(
+    resolvePostLoginDestination("store_manager", undefined),
+    STORE_MANAGER_DASHBOARD
+  );
+  assert.equal(resolvePostLoginDestination("admin", null), ADMIN_DASHBOARD);
+  assert.equal(resolvePostLoginDestination("customer", "/dashboard"), CUSTOMER_DASHBOARD);
+  assert.equal(
+    resolvePostLoginDestination("store_manager", "/dashboard"),
+    STORE_MANAGER_DASHBOARD
+  );
+  assert.equal(resolvePostLoginDestination("admin", "/dashboard"), ADMIN_DASHBOARD);
+
+  assert.equal(getRoleLabel("customer"), "Customer");
+  assert.equal(getRoleLabel("store_manager"), "Store manager");
+  assert.equal(getRoleLabel("admin"), "Admin");
+});
+
+test("an authenticated visitor on login is redirected to their role dashboard", () => {
+  assert.equal(
+    resolveAuthenticatedLoginRedirect({ role: "customer" }),
+    CUSTOMER_DASHBOARD
+  );
+  assert.equal(
+    resolveAuthenticatedLoginRedirect({ role: "store_manager" }),
+    STORE_MANAGER_DASHBOARD
+  );
+  assert.equal(
+    resolveAuthenticatedLoginRedirect({ role: "admin" }),
+    ADMIN_DASHBOARD
+  );
+  assert.equal(resolveAuthenticatedLoginRedirect(null), null);
+});
+
+test("post-login preserves a safe intended destination for the same role", () => {
+  assert.equal(
+    resolvePostLoginDestination("customer", "/dashboard/customer/orders"),
+    "/dashboard/customer/orders"
+  );
+  assert.equal(
+    resolvePostLoginDestination("customer", "/dashboard/customer/orders?tab=recent"),
+    "/dashboard/customer/orders?tab=recent"
+  );
+  assert.equal(
+    resolvePostLoginDestination("store_manager", "/dashboard/store-manager/products"),
+    "/dashboard/store-manager/products"
+  );
+  assert.equal(
+    resolvePostLoginDestination("admin", "/dashboard/admin/users"),
+    "/dashboard/admin/users"
+  );
+});
+
+test("post-login rejects invalid, unsafe, or cross-role destinations", () => {
+  const customerRejected = [
+    "https://evil.example.com",
+    "//evil.example.com",
+    "/login",
+    "/dashboard/../login",
+    "/\\evil",
+    "/dashboard/admin",
+    "/dashboard/admin/users",
+    "/dashboard/store-manager",
+    "/dashboard/unknown",
+  ];
+  for (const destination of customerRejected) {
+    assert.equal(
+      resolvePostLoginDestination("customer", destination),
+      CUSTOMER_DASHBOARD,
+      `${destination} must fall back to the customer dashboard`
+    );
+  }
+
+  assert.equal(
+    resolvePostLoginDestination("store_manager", "/dashboard/admin"),
+    STORE_MANAGER_DASHBOARD
+  );
+  assert.equal(
+    resolvePostLoginDestination("admin", "/dashboard/customer/orders"),
+    ADMIN_DASHBOARD
+  );
+});
+
+test("dashboard layouts render the correct role guard and shared dashboard shell", () => {
   const cases = [
     ["app/dashboard/customer/layout.tsx", "CUSTOMER_ONLY", "CUSTOMER_DASHBOARD"],
     ["app/dashboard/store-manager/layout.tsx", "STORE_MANAGER_ONLY", "STORE_MANAGER_DASHBOARD"],
@@ -63,6 +150,7 @@ test("dashboard layouts use the correct role guard", () => {
   for (const [file, allowConstant, pathConstant] of cases) {
     const source = read(file);
     assert.match(source, /<RoleGuard/);
+    assert.ok(source.includes("<DashboardShell>"));
     assert.ok(source.includes(allowConstant), `${file} must use ${allowConstant}`);
     assert.ok(source.includes(pathConstant), `${file} must use ${pathConstant}`);
   }
@@ -70,13 +158,43 @@ test("dashboard layouts use the correct role guard", () => {
   const guard = read("components/auth/RoleGuard.tsx");
   assert.ok(guard.includes("if (!allowed) return <AccessLoading />;"));
   assert.ok(guard.includes("router.replace(`/login?next="));
+  assert.ok(guard.includes('router.replace("/login")'));
   assert.ok(guard.includes("getDashboardPath(user.role)"));
 });
 
-test("login preserves a sanitized intended destination", () => {
+test("login uses role-aware default redirects and preserves a safe destination", () => {
   const login = read("app/login/page.tsx");
   assert.ok(login.includes("sanitizeRedirectPath"));
-  assert.ok(login.includes("router.push(redirectTo ?? \"/\")"));
+  assert.ok(login.includes("resolvePostLoginDestination"));
+  assert.ok(login.includes("resolveAuthenticatedLoginRedirect"));
+  assert.ok(login.includes("router.replace(destination)"));
+  assert.ok(login.includes("router.replace(redirectPath)"));
+  assert.ok(login.includes('status === "authenticated"'));
+  assert.doesNotMatch(login, /router\.push\(redirectTo \?\? "\/"\)/);
+});
+
+test("OAuth callback routes authenticated users to their role dashboard", () => {
+  const callback = read("app/auth/callback/page.tsx");
+  assert.ok(callback.includes("getDashboardPath(authenticatedUser.role)"));
+  assert.doesNotMatch(callback, /router\.replace\("\/"\)/);
+});
+
+test("dashboard header shows profile info and wires the logout action", () => {
+  const header = read("components/auth/DashboardHeader.tsx");
+  assert.ok(header.includes("useAuth()"));
+  assert.ok(header.includes("logout"));
+  assert.ok(header.includes("logoutController.logout()"));
+  assert.ok(header.includes('router.replace("/login")'));
+  assert.ok(header.includes("disabled={isLoggingOut}"));
+  assert.ok(header.includes('role="alert"'));
+  assert.ok(header.includes("getRoleLabel(user.role)"));
+  assert.ok(header.includes("getDashboardPath(user.role)"));
+  assert.ok(header.includes("user.name"));
+  assert.ok(header.includes("user.email"));
+
+  const placeholder = read("components/auth/DashboardPlaceholder.tsx");
+  assert.ok(placeholder.includes("DashboardPlaceholder"));
+  assert.ok(!placeholder.includes("AuthShell"));
 });
 
 test("auth code never stores tokens in browser storage", () => {
@@ -85,8 +203,13 @@ test("auth code never stores tokens in browser storage", () => {
     "components/auth/SessionRecovery.tsx",
     "components/auth/DashboardRedirect.tsx",
     "components/auth/RoleGuard.tsx",
+    "components/auth/DashboardHeader.tsx",
+    "components/auth/DashboardShell.tsx",
+    "components/auth/DashboardPlaceholder.tsx",
     "lib/api.ts",
     "lib/auth-session.ts",
+    "lib/auth-logout.ts",
+    "lib/auth-roles.ts",
     "app/login/page.tsx",
     "app/register/page.tsx",
     "app/auth/callback/page.tsx",

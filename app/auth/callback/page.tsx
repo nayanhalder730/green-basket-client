@@ -21,12 +21,14 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { getDashboardPath } from "@/lib/auth-roles";
+import type { PublicUser } from "@/lib/auth-types";
 
 type CallbackState = "checking" | "success" | "error";
 
 export default function AuthCallbackPage() {
   const router = useRouter();
-  const { status, restoreSession } = useAuth();
+  const { status, user, restoreSession } = useAuth();
   const [state, setState] = useState<CallbackState>("checking");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const handled = useRef(false);
@@ -38,14 +40,14 @@ export default function AuthCallbackPage() {
     if (handled.current || status === "loading") return;
     handled.current = true;
 
-    function succeed() {
+    function succeed(authenticatedUser: PublicUser) {
       setState("success");
       toast.success("Signed in with Google. Welcome to GreenBasket!");
-      router.replace("/");
+      router.replace(getDashboardPath(authenticatedUser.role));
     }
 
-    if (status === "authenticated") {
-      succeed();
+    if (status === "authenticated" && user) {
+      succeed(user);
       return;
     }
 
@@ -53,7 +55,7 @@ export default function AuthCallbackPage() {
     // first request failed temporarily (e.g. a short network outage).
     void restoreSession().then((restored) => {
       if (restored) {
-        succeed();
+        succeed(restored);
       } else {
         setState("error");
         setErrorMessage(
@@ -61,7 +63,7 @@ export default function AuthCallbackPage() {
         );
       }
     });
-  }, [status, restoreSession, router]);
+  }, [status, user, restoreSession, router]);
 
   const copy =
     state === "success"
