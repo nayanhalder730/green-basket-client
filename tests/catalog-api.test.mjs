@@ -127,6 +127,79 @@ test("cart API posts only the product identifier and requested quantity", async 
   }
 });
 
+test("cart quantity requests accept only positive safe integers", async () => {
+  const originalFetch = globalThis.fetch;
+  let requestCount = 0;
+  globalThis.fetch = async () => {
+    requestCount += 1;
+    return successfulResponse({ cart: { items: [] } });
+  };
+
+  try {
+    await cartApi.updateItem(PRODUCT_ID, {
+      quantity: Number.MAX_SAFE_INTEGER,
+    });
+    assert.equal(requestCount, 1);
+    assert.throws(
+      () => cartApi.updateItem(PRODUCT_ID, { quantity: 0 }),
+      RangeError
+    );
+    assert.throws(
+      () => cartApi.addItem({ productId: PRODUCT_ID, quantity: -1 }),
+      RangeError
+    );
+    assert.throws(
+      () =>
+        cartApi.addItem({
+          productId: PRODUCT_ID,
+          quantity: Number.MAX_SAFE_INTEGER + 1,
+        }),
+      RangeError
+    );
+    assert.equal(requestCount, 1);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("cart update, item removal, and clear use only their documented payloads", async () => {
+  const originalFetch = globalThis.fetch;
+  const requests = [];
+  globalThis.fetch = async (url, options) => {
+    requests.push({
+      path: new URL(String(url)).pathname,
+      method: options.method ?? "GET",
+      body: options.body === undefined ? undefined : JSON.parse(options.body),
+    });
+    return successfulResponse({ cart: { items: [] } });
+  };
+
+  try {
+    await cartApi.updateItem(PRODUCT_ID, { quantity: 3 });
+    await cartApi.removeItem(PRODUCT_ID);
+    await cartApi.clear();
+    assert.deepEqual(requests, [
+      {
+        path: `/api/cart/items/${PRODUCT_ID}`,
+        method: "PATCH",
+        body: { quantity: 3 },
+      },
+      {
+        path: `/api/cart/items/${PRODUCT_ID}`,
+        method: "DELETE",
+        body: undefined,
+      },
+      {
+        path: "/api/cart",
+        method: "DELETE",
+        body: undefined,
+      },
+    ]);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test("cart API preserves 409 errors and explains the single-store restriction", async () => {
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async () =>

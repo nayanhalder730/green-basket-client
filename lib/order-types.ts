@@ -1,0 +1,92 @@
+import type { PaymentStatus } from "./payment-types";
+import type { PublicCartStore } from "./store-types";
+
+export type OrderPaymentMethod = "cod" | "stripe";
+
+export type OrderStatus =
+  | "pending"
+  | "confirmed"
+  | "ready_for_delivery"
+  | "out_for_delivery"
+  | "delivered"
+  | "cancelled";
+
+export interface DeliveryInfo {
+  name: string;
+  phone: string;
+  address: string;
+}
+
+export interface OrderDeliveryInfo {
+  name: string | null;
+  phone: string | null;
+  address: string | null;
+}
+
+export interface OrderItemSnapshot {
+  productId: string;
+  name: string;
+  image: string | null;
+  unit: string;
+  quantity: number;
+  originalPrice: number;
+  effectiveUnitPrice: number;
+  discountPerUnit: number;
+  discountAmount: number;
+  lineSubtotal: number;
+}
+
+export interface OrderStatusHistoryEntry {
+  status: OrderStatus;
+  changedAt: string;
+  note: string | null;
+}
+
+export interface CustomerOrder {
+  id: string;
+  orderNumber: string;
+  customerId: string | null;
+  storeId: string | null;
+  items: OrderItemSnapshot[];
+  deliveryInfo: OrderDeliveryInfo;
+  subtotal: number;
+  discountAmount: number;
+  deliveryFee: number;
+  totalAmount: number;
+  paymentMethod: OrderPaymentMethod;
+  paymentStatus: PaymentStatus;
+  transactionId: string | null;
+  paidAt: string | null;
+  currency?: string;
+  refundedAt?: string;
+  status: OrderStatus;
+  statusHistory: OrderStatusHistoryEntry[];
+  createdAt: string;
+  updatedAt: string;
+  store: PublicCartStore | null;
+}
+
+export interface CustomerOrderData {
+  order: CustomerOrder;
+}
+
+export interface CreateCodOrderPayload {
+  paymentMethod: "cod";
+  deliveryInfo: DeliveryInfo;
+}
+
+export interface CreateStripeCheckoutPayload {
+  deliveryInfo: DeliveryInfo;
+  paymentMethod?: "stripe";
+}
+
+export interface StripeCheckoutSession {
+  id: string;
+  url: string | null;
+  currency: string;
+  expiresAt: string | null;
+}
+
+export interface StripeCheckoutData extends CustomerOrderData {
+  checkoutSession?: StripeCheckoutSession | null;
+}

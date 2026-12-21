@@ -14,6 +14,8 @@ export const ADMIN_DASHBOARD = "/dashboard/admin";
 
 const PAYMENT_RETURN_PATHS = new Set(["/payment/success", "/payment/cancel"]);
 const PRODUCT_DETAIL_PATH_PATTERN = /^\/products\/[0-9a-fA-F]{24}$/;
+const ORDER_ID_PATTERN = /^[0-9a-fA-F]{24}$/;
+const CUSTOMER_FLOW_PATHS = new Set(["/cart", "/checkout"]);
 
 export const DASHBOARD_PATHS: Readonly<Record<UserRole, string>> = Object.freeze({
   [ROLES.CUSTOMER]: CUSTOMER_DASHBOARD,
@@ -62,6 +64,9 @@ export function resolvePostLoginDestination(
   if (role === "customer" && PAYMENT_RETURN_PATHS.has(pathname)) {
     return safePath;
   }
+  if (role === "customer" && CUSTOMER_FLOW_PATHS.has(pathname)) {
+    return safePath;
+  }
   if (pathname === "/dashboard" || pathname === fallback) return fallback;
   if (pathname.startsWith(`${fallback}/`)) return safePath;
   return fallback;
@@ -97,11 +102,33 @@ export function isRoleAllowed(
   return allowed.includes(role);
 }
 
-/** Only allow internal dashboards, payment returns, and product details. */
+/** Only allow internal dashboards and explicitly safe customer return paths. */
 export function sanitizeRedirectPath(value: string | null | undefined): string | null {
   if (typeof value !== "string" || !value) return null;
 
   const pathname = value.split(/[?#]/, 1)[0];
+  if (CUSTOMER_FLOW_PATHS.has(pathname)) {
+    if (value.startsWith("//") || value.includes("\\") || value.includes("#")) {
+      return null;
+    }
+    if (pathname === "/cart") {
+      return value === "/cart" ? value : null;
+    }
+    if (value === "/checkout") return value;
+
+    if (!value.startsWith("/checkout?")) return null;
+    const params = new URLSearchParams(value.slice("/checkout?".length));
+    const orderIds = params.getAll("order_id");
+    if (
+      [...params.keys()].length === 1 &&
+      orderIds.length === 1 &&
+      ORDER_ID_PATTERN.test(orderIds[0] ?? "")
+    ) {
+      return value;
+    }
+    return null;
+  }
+
   if (
     PAYMENT_RETURN_PATHS.has(pathname) &&
     !value.startsWith("//") &&

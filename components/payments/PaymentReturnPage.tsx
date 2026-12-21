@@ -146,7 +146,13 @@ function StatusIcon({ status }: { status: PaymentStatus }) {
   return <TriangleAlert className={className} aria-hidden="true" />;
 }
 
-function ReturnActions({ retry }: { retry?: () => void }) {
+function ReturnActions({
+  retry,
+  resumeOrderId,
+}: {
+  retry?: () => void;
+  resumeOrderId?: string;
+}) {
   return (
     <CardFooter className="flex flex-col gap-3 px-6 py-5 sm:flex-row sm:justify-between sm:px-8">
       <Link
@@ -157,6 +163,21 @@ function ReturnActions({ retry }: { retry?: () => void }) {
         Return to GreenBasket
       </Link>
       <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+        {resumeOrderId && isValidOrderId(resumeOrderId) ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="lg"
+            render={
+              <Link
+                href={`/checkout?order_id=${encodeURIComponent(resumeOrderId)}`}
+              />
+            }
+            className="h-10 w-full sm:w-auto"
+          >
+            Return to checkout
+          </Button>
+        ) : null}
         {retry ? (
           <Button
             type="button"
@@ -417,6 +438,13 @@ export function PaymentReturnPage({ kind }: { kind: ReturnKind }) {
         retry={
           result.paymentStatus === "unpaid"
             ? retryPaymentStatus
+            : undefined
+        }
+        resumeOrderId={
+          result.paymentStatus === "unpaid" &&
+          result.orderStatus === "pending" &&
+          isValidOrderId(result.orderId)
+            ? result.orderId
             : undefined
         }
       />

@@ -164,6 +164,42 @@ test("customer login accepts only valid product detail return paths", () => {
   assert.equal(sanitizeRedirectPath("/products/../dashboard"), null);
 });
 
+test("customer cart and checkout redirects are narrowly allowlisted", () => {
+  const orderId = "507f1f77bcf86cd799439011";
+  const orderPath = `/checkout?order_id=${orderId}`;
+
+  assert.equal(sanitizeRedirectPath("/cart"), "/cart");
+  assert.equal(sanitizeRedirectPath("/checkout"), "/checkout");
+  assert.equal(sanitizeRedirectPath(orderPath), orderPath);
+  assert.equal(resolvePostLoginDestination("customer", "/cart"), "/cart");
+  assert.equal(resolvePostLoginDestination("customer", orderPath), orderPath);
+  assert.equal(
+    resolvePostLoginDestination("admin", orderPath),
+    ADMIN_DASHBOARD
+  );
+  assert.equal(
+    resolvePostLoginDestination("store_manager", "/cart"),
+    STORE_MANAGER_DASHBOARD
+  );
+
+  for (const destination of [
+    "/cart?next=https://evil.example",
+    "/checkout?order_id=invalid",
+    `/checkout?order_id=${orderId}&next=https://evil.example`,
+    `/checkout?order_id=${orderId}&order_id=${orderId}`,
+    `/checkout?order_id=${orderId}#external`,
+    "//evil.example/checkout",
+    "/checkout/extra",
+  ]) {
+    assert.equal(sanitizeRedirectPath(destination), null, destination);
+    assert.equal(
+      resolvePostLoginDestination("customer", destination),
+      CUSTOMER_DASHBOARD,
+      `${destination} must fall back to the customer dashboard`
+    );
+  }
+});
+
 test("post-login rejects invalid, unsafe, or cross-role destinations", () => {
   const customerRejected = [
     "https://evil.example.com",

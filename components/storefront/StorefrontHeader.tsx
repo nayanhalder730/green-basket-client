@@ -16,12 +16,14 @@ import {
   Sheet,
   SheetContent,
   SheetDescription,
+  SheetClose,
   SheetHeader,
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { getDashboardPath } from "@/lib/auth-roles";
 import { formatProductPrice } from "@/lib/catalog-utils";
+import { canProceedToCheckout } from "@/lib/cart-utils";
 
 export function StorefrontHeader() {
   const { status, user } = useAuth();
@@ -319,14 +321,50 @@ function CartSheet({
                   </span>
                 </div>
                 <p className="mt-2 text-xs leading-5 text-[#71806e]">
-                  Taxes and delivery, if applicable, are calculated at checkout.
+                  The server calculates delivery and the final order total when
+                  your order is created. This subtotal is not a final quote.
                 </p>
-                <Link
-                  href="/shop"
-                  className="mt-5 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-[#1d4934] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#153a29]"
-                >
-                  Continue shopping <ArrowRight aria-hidden="true" className="size-4" />
-                </Link>
+                <div className="mt-5 grid gap-2">
+                  <SheetClose
+                    render={
+                      <Link
+                        href="/cart"
+                        className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-[#cbd4c8] px-5 text-sm font-semibold text-[#1d4934] transition-colors hover:bg-[#edf1e8] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#47724f]"
+                      />
+                    }
+                  >
+                    View full basket
+                    <ArrowRight aria-hidden="true" className="size-4" />
+                  </SheetClose>
+                  {canProceedToCheckout(cart) ? (
+                    <SheetClose
+                      render={
+                        <Link
+                          href="/checkout"
+                          className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-[#1d4934] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#153a29] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#47724f]"
+                        />
+                      }
+                    >
+                      Proceed to checkout
+                      <ArrowRight aria-hidden="true" className="size-4" />
+                    </SheetClose>
+                  ) : cart.hasUnavailableItems ? (
+                    <p className="text-xs leading-5 text-[#8a4936]">
+                      Resolve unavailable items in your basket before checkout.
+                    </p>
+                  ) : null}
+                  <SheetClose
+                    render={
+                      <Link
+                        href="/shop"
+                        className="inline-flex min-h-10 w-full items-center justify-center gap-2 text-sm font-semibold text-[#53675a] transition-colors hover:text-[#173d2c]"
+                      />
+                    }
+                  >
+                    Continue shopping
+                    <ArrowRight aria-hidden="true" className="size-4" />
+                  </SheetClose>
+                </div>
               </div>
             </>
           )}

@@ -6,6 +6,12 @@ import type {
 import type { AddCartItemPayload, CartData, UpdateCartItemPayload } from "@/lib/cart-types";
 import type { PaymentResult } from "@/lib/payment-types";
 import type {
+  CreateCodOrderPayload,
+  CreateStripeCheckoutPayload,
+  CustomerOrderData,
+  StripeCheckoutData,
+} from "@/lib/order-types";
+import type {
   ProductDetailData,
   ProductListData,
   ProductListQuery,
@@ -37,6 +43,12 @@ export class ApiRequestError extends Error {
     this.status = status;
     this.code = code;
     this.errors = errors;
+  }
+}
+
+function assertValidCartQuantity(quantity: number): void {
+  if (!Number.isSafeInteger(quantity) || quantity <= 0) {
+    throw new RangeError("Cart quantity must be a positive safe integer.");
   }
 }
 
@@ -105,6 +117,11 @@ export const authApi = {
 };
 
 export const paymentApi = {
+  createCheckoutSession: (payload: CreateStripeCheckoutPayload) =>
+    request<StripeCheckoutData>("/api/payments/checkout-session", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
   getSuccess: (sessionId: string, signal?: AbortSignal) => {
     const query = new URLSearchParams({ session_id: sessionId });
     return request<PaymentResult>(`/api/payments/success?${query}`, { signal });
@@ -113,6 +130,19 @@ export const paymentApi = {
     const query = new URLSearchParams({ order_id: orderId });
     return request<PaymentResult>(`/api/payments/cancel?${query}`, { signal });
   },
+};
+
+export const orderApi = {
+  createCodOrder: (payload: CreateCodOrderPayload) =>
+    request<CustomerOrderData>("/api/orders", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  getMyById: (orderId: string, signal?: AbortSignal) =>
+    request<CustomerOrderData>(
+      `/api/orders/my/${encodeURIComponent(orderId)}`,
+      { signal }
+    ),
 };
 
 export const productApi = {
@@ -148,25 +178,29 @@ export const storeApi = {
 
 export const cartApi = {
   get: (signal?: AbortSignal) => request<CartData>("/api/cart", { signal }),
-  addItem: (payload: AddCartItemPayload, signal?: AbortSignal) =>
-    request<CartData>("/api/cart/items", {
+  addItem: (payload: AddCartItemPayload, signal?: AbortSignal) => {
+    assertValidCartQuantity(payload.quantity);
+    return request<CartData>("/api/cart/items", {
       method: "POST",
       body: JSON.stringify(payload),
       signal,
-    }),
+    });
+  },
   updateItem: (
     productId: string,
     payload: UpdateCartItemPayload,
     signal?: AbortSignal
-  ) =>
-    request<CartData>(
+  ) => {
+    assertValidCartQuantity(payload.quantity);
+    return request<CartData>(
       `/api/cart/items/${encodeURIComponent(productId)}`,
       {
         method: "PATCH",
         body: JSON.stringify(payload),
         signal,
       }
-    ),
+    );
+  },
   removeItem: (productId: string, signal?: AbortSignal) =>
     request<CartData>(
       `/api/cart/items/${encodeURIComponent(productId)}`,
