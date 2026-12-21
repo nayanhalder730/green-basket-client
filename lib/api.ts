@@ -9,6 +9,7 @@ import type {
   CreateCodOrderPayload,
   CreateStripeCheckoutPayload,
   CustomerOrderData,
+  CustomerOrderListData,
   StripeCheckoutData,
 } from "@/lib/order-types";
 import type {
@@ -138,10 +139,24 @@ export const orderApi = {
       method: "POST",
       body: JSON.stringify(payload),
     }),
+  getMyOrders: (page: number, limit: number, signal?: AbortSignal) => {
+    const query = new URLSearchParams({
+      page: String(page),
+      limit: String(limit),
+    });
+    return request<CustomerOrderListData>(`/api/orders/my?${query}`, {
+      signal,
+    });
+  },
   getMyById: (orderId: string, signal?: AbortSignal) =>
     request<CustomerOrderData>(
       `/api/orders/my/${encodeURIComponent(orderId)}`,
       { signal }
+    ),
+  cancelMyOrder: (orderId: string, signal?: AbortSignal) =>
+    request<CustomerOrderData>(
+      `/api/orders/my/${encodeURIComponent(orderId)}/cancel`,
+      { method: "POST", signal }
     ),
 };
 
