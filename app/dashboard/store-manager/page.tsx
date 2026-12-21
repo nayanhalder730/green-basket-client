@@ -1,11 +1,5 @@
-import { DashboardPlaceholder } from "@/components/auth/DashboardPlaceholder";
+import { StoreManagerDashboardExperience } from "@/components/store-manager/StoreManagerDashboardExperience";
 
 export default function StoreManagerDashboardPage() {
-  return (
-    <DashboardPlaceholder
-      label="STORE MANAGER DASHBOARD"
-      title="Your store, at a glance"
-      description="Manage products and orders from one place."
-    />
-  );
+  return <StoreManagerDashboardExperience />;
 }

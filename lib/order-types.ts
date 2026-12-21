@@ -98,6 +98,25 @@ export interface CustomerOrderListData {
   pagination: CustomerOrderPagination;
 }
 
+export interface StoreOrderSummary {
+  id: string;
+  orderNumber: string;
+  storeId: string;
+  storeName: string | null;
+  status: OrderStatus;
+  paymentMethod: OrderPaymentMethod;
+  paymentStatus: PaymentStatus;
+  totalAmount: number;
+  itemCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface StoreOrderListData {
+  orders: StoreOrderSummary[];
+  pagination: CustomerOrderPagination;
+}
+
 export interface CreateCodOrderPayload {
   paymentMethod: "cod";
   deliveryInfo: DeliveryInfo;

@@ -1,0 +1,540 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import type { ReactNode } from "react";
+import {
+  AlertTriangle,
+  LoaderCircle,
+  Package,
+  RefreshCw,
+  ShoppingBag,
+} from "lucide-react";
+import { ProductImage } from "@/components/storefront/ProductImage";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { orderApi, productApi, storeApi } from "@/lib/api";
+import type { OrderStatus, StoreOrderSummary } from "@/lib/order-types";
+import type { Store } from "@/lib/store-types";
+import {
+  calculateOrderStatistics,
+  calculateProductStatistics,
+  fetchAllPages,
+  ORDER_STATS_PAGE_SIZE,
+  PRODUCT_STATS_PAGE_SIZE,
+} from "@/lib/store-manager-utils";
+import { formatProductPrice } from "@/lib/catalog-utils";
+
+type Resource<T> =
+  | { key: number; status: "loading" }
+  | { key: number; status: "error"; message: string }
+  | { key: number; status: "ready"; value: T };
+
+type DashboardProducts = {
+  statistics: ReturnType<typeof calculateProductStatistics>;
+};
+
+type DashboardOrders = {
+  orders: StoreOrderSummary[];
+  statistics: ReturnType<typeof calculateOrderStatistics>;
+};
+
+const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
+  pending: "Pending",
+  confirmed: "Confirmed",
+  ready_for_delivery: "Ready for delivery",
+  out_for_delivery: "Out for delivery",
+  delivered: "Delivered",
+  cancelled: "Cancelled",
+};
+
+export function StoreManagerDashboardExperience() {
+  const [store, setStore] = useState<Resource<Store>>({
+    key: 0,
+    status: "loading",
+  });
+  const [products, setProducts] = useState<Resource<DashboardProducts>>({
+    key: 0,
+    status: "loading",
+  });
+  const [orders, setOrders] = useState<Resource<DashboardOrders>>({
+    key: 0,
+    status: "loading",
+  });
+  const [retry, setRetry] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+
+    void storeApi
+      .getMyStore(signal)
+      .then(({ store: result }) => {
+        if (!signal.aborted) {
+          setStore({ key: retry, status: "ready", value: result });
+        }
+      })
+      .catch((error: unknown) => {
+        if (signal.aborted) return;
+        setStore({
+          key: retry,
+          status: "error",
+          message: getErrorMessage(error, "Assigned store information is unavailable."),
+        });
+      });
+
+    void fetchAllPages(
+      async (page, limit, requestSignal) => {
+        const result = await productApi.getMyStoreProducts(
+          { page, limit },
+          requestSignal
+        );
+        return { items: result.products, pagination: result.pagination };
+      },
+      PRODUCT_STATS_PAGE_SIZE,
+      signal
+    )
+      .then(({ items, total }) => {
+        if (!signal.aborted) {
+          setProducts({
+            key: retry,
+            status: "ready",
+            value: {
+              statistics: calculateProductStatistics(items, total),
+            },
+          });
+        }
+      })
+      .catch((error: unknown) => {
+        if (signal.aborted) return;
+        setProducts({
+          key: retry,
+          status: "error",
+          message: getErrorMessage(error, "Product statistics are unavailable."),
+        });
+      });
+
+    void fetchAllPages(
+      async (page, limit, requestSignal) => {
+        const result = await orderApi.getStoreOrders(
+          page,
+          limit,
+          undefined,
+          requestSignal
+        );
+        return { items: result.orders, pagination: result.pagination };
+      },
+      ORDER_STATS_PAGE_SIZE,
+      signal
+    )
+      .then(({ items, total }) => {
+        if (!signal.aborted) {
+          setOrders({
+            key: retry,
+            status: "ready",
+            value: {
+              orders: items.slice(0, 5),
+              statistics: calculateOrderStatistics(items, total),
+            },
+          });
+        }
+      })
+      .catch((error: unknown) => {
+        if (signal.aborted) return;
+        setOrders({
+          key: retry,
+          status: "error",
+          message: getErrorMessage(error, "Order statistics are unavailable."),
+        });
+      });
+
+    return () => controller.abort();
+  }, [retry]);
+
+  const currentStore =
+    store.key === retry ? store : { key: retry, status: "loading" as const };
+  const currentProducts =
+    products.key === retry
+      ? products
+      : { key: retry, status: "loading" as const };
+  const currentOrders =
+    orders.key === retry ? orders : { key: retry, status: "loading" as const };
+
+  return (
+    <main className="flex-1 bg-[#faf9f4] text-[#243c2e]">
+      <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 sm:py-11">
+        <header className="mb-8 flex flex-col justify-between gap-4 border-b border-[#d9dfd4] pb-7 sm:flex-row sm:items-end">
+          <div>
+            <p className="mb-2 text-[0.68rem] font-semibold tracking-[0.16em] text-[#748172] uppercase">
+              Store manager / overview
+            </p>
+            <h1 className="font-serif text-4xl leading-tight tracking-[-0.04em] text-[#1e3e2d] sm:text-5xl">
+              Your store, at a glance
+            </h1>
+            <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[#67766a]">
+              A clear view of your catalog and the orders moving through your
+              store.
+            </p>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setRetry((value) => value + 1)}
+            className="h-10 gap-2 self-start border-[#cbd4c8] bg-[#faf9f4] text-[#244b36] hover:bg-[#f0f1e9] sm:self-auto"
+          >
+            <RefreshCw className="size-4" aria-hidden="true" />
+            Refresh overview
+          </Button>
+        </header>
+
+        {currentStore.status === "loading" ? (
+          <div
+            role="status"
+            aria-live="polite"
+            className="mb-8 flex min-h-40 items-center justify-center gap-3 border border-[#d9dfd4] bg-white/60 text-sm text-[#67766a]"
+          >
+            <LoaderCircle className="size-5 motion-safe:animate-spin" aria-hidden="true" />
+            Loading assigned store…
+          </div>
+        ) : currentStore.status === "error" ? (
+          <section
+            role="alert"
+            className="mb-8 flex items-start gap-3 border-l-2 border-[#a64d3d] bg-[#fbf0eb] px-5 py-4 text-sm text-[#843e32]"
+          >
+            <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+            <div>
+              <p className="font-semibold">Store details could not be loaded.</p>
+              <p className="mt-1">{currentStore.message}</p>
+            </div>
+          </section>
+        ) : (
+          <StoreOverview store={currentStore.value} />
+        )}
+
+        {currentStore.status === "ready" && !currentStore.value.isActive ? (
+          <div
+            role="status"
+            className="mb-8 border-l-2 border-[#aa7841] bg-[#f7f0e3] px-5 py-4 text-sm text-[#72562e]"
+          >
+            This assigned store is inactive. Product and order information
+            remains available, but the backend will not allow new products to
+            be created.
+          </div>
+        ) : null}
+
+        <section aria-labelledby="product-statistics-heading" className="mb-11">
+          <SectionHeading
+            icon={<Package aria-hidden="true" className="size-4" />}
+            eyebrow="Catalog"
+            title="Product health"
+            id="product-statistics-heading"
+          />
+          {currentProducts.status === "error" ? (
+            <StatisticsError
+              message={currentProducts.message}
+              label="Product statistics"
+            />
+          ) : (
+            <div className="grid grid-cols-2 border-y border-[#d9dfd4] sm:grid-cols-4">
+              <Metric
+                label="Total products"
+                value={currentProducts.status === "ready" ? currentProducts.value.statistics.total : null}
+                detail="All catalog records"
+              />
+              <Metric
+                label="Available"
+                value={currentProducts.status === "ready" ? currentProducts.value.statistics.available : null}
+                detail="Active · stock above zero"
+              />
+              <Metric
+                label="Low stock"
+                value={currentProducts.status === "ready" ? currentProducts.value.statistics.lowStock : null}
+                detail="Active · 1–5 units"
+                tone="amber"
+              />
+              <Metric
+                label="Out of stock"
+                value={currentProducts.status === "ready" ? currentProducts.value.statistics.outOfStock : null}
+                detail="Active · zero units"
+                tone="rust"
+              />
+            </div>
+          )}
+          {currentProducts.status === "loading" ? (
+            <LoadingNote>Loading every product page for accurate counts…</LoadingNote>
+          ) : null}
+        </section>
+
+        <section aria-labelledby="order-statistics-heading" className="mb-11">
+          <SectionHeading
+            icon={<ShoppingBag aria-hidden="true" className="size-4" />}
+            eyebrow="Fulfillment"
+            title="Order pulse"
+            id="order-statistics-heading"
+          />
+          {currentOrders.status === "error" ? (
+            <StatisticsError message={currentOrders.message} label="Order statistics" />
+          ) : (
+            <div className="grid grid-cols-2 border-y border-[#d9dfd4] sm:grid-cols-5">
+              <Metric
+                label="Total orders"
+                value={currentOrders.status === "ready" ? currentOrders.value.statistics.total : null}
+                detail="All store orders"
+              />
+              <Metric
+                label="Pending"
+                value={currentOrders.status === "ready" ? currentOrders.value.statistics.pending : null}
+                detail="Awaiting confirmation"
+                tone="amber"
+              />
+              <Metric
+                label="In progress"
+                value={currentOrders.status === "ready" ? currentOrders.value.statistics.inProgress : null}
+                detail="Confirmed through delivery"
+              />
+              <Metric
+                label="Delivered"
+                value={currentOrders.status === "ready" ? currentOrders.value.statistics.delivered : null}
+                detail="Completed"
+              />
+              <Metric
+                label="Cancelled"
+                value={currentOrders.status === "ready" ? currentOrders.value.statistics.cancelled : null}
+                detail="Cancelled orders"
+                tone="rust"
+              />
+            </div>
+          )}
+          {currentOrders.status === "loading" ? (
+            <LoadingNote>Loading every order page for accurate counts…</LoadingNote>
+          ) : null}
+        </section>
+
+        <section aria-labelledby="recent-orders-heading">
+          <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+            <SectionHeading
+              icon={<ShoppingBag aria-hidden="true" className="size-4" />}
+              eyebrow="Latest activity"
+              title="Recent orders"
+              id="recent-orders-heading"
+            />
+            <span className="text-xs text-[#788377]">
+              Newest first · up to five orders
+            </span>
+          </div>
+          {currentOrders.status === "loading" ? (
+            <LoadingNote>Loading recent orders…</LoadingNote>
+          ) : currentOrders.status === "error" ? (
+            <StatisticsError message={currentOrders.message} label="Recent orders" />
+          ) : currentOrders.value.orders.length === 0 ? (
+            <div className="border-y border-[#d9dfd4] py-10 text-center">
+              <p className="font-serif text-2xl text-[#304b39]">
+                A fresh start
+              </p>
+              <p className="mt-2 text-sm text-[#718071]">
+                Orders for your store will appear here.
+              </p>
+            </div>
+          ) : (
+            <div className="divide-y divide-[#d9dfd4] border-y border-[#d9dfd4]">
+              {currentOrders.value.orders.slice(0, 5).map((order) => (
+                <RecentOrder key={order.id} order={order} />
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
+    </main>
+  );
+}
+
+function StoreOverview({ store }: { store: Store }) {
+  return (
+    <section
+      aria-label="Assigned store"
+      className="mb-10 overflow-hidden border border-[#d9dfd4] bg-white/70"
+    >
+      {store.banner ? (
+        <ProductImage
+          src={store.banner}
+          alt={`${store.name} banner`}
+          className="aspect-[5/1] min-h-24 w-full"
+        />
+      ) : null}
+      <div className="grid gap-6 p-5 sm:grid-cols-[auto_minmax(0,1fr)] sm:items-center sm:p-7">
+        <ProductImage
+          src={store.logo}
+          alt={`${store.name} logo`}
+          className="size-20 border border-[#e1e5dc] sm:size-24"
+        />
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-3">
+            <p className="text-[0.66rem] font-semibold tracking-[0.14em] text-[#748172] uppercase">
+              Your assigned store
+            </p>
+            <Badge
+              className={
+                store.isActive
+                  ? "border-[#cbd9c8] bg-[#eaf1e8] text-[#315c3d]"
+                  : "border-[#e7d8bd] bg-[#f7f0e3] text-[#785b31]"
+              }
+            >
+              {store.isActive ? "Active" : "Inactive"}
+            </Badge>
+          </div>
+          <h2 className="mt-1 font-serif text-3xl tracking-[-0.03em] text-[#1e3e2d]">
+            {store.name}
+          </h2>
+          <p className="mt-2 max-w-3xl text-sm leading-relaxed text-[#68766a]">
+            {store.description}
+          </p>
+          <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-xs text-[#68766a]">
+            <span>{store.address}</span>
+            <a className="underline-offset-2 hover:underline" href={`tel:${store.phone}`}>
+              {store.phone}
+            </a>
+            <a className="underline-offset-2 hover:underline" href={`mailto:${store.email}`}>
+              {store.email}
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function SectionHeading({
+  icon,
+  eyebrow,
+  title,
+  id,
+}: {
+  icon: ReactNode;
+  eyebrow: string;
+  title: string;
+  id: string;
+}) {
+  return (
+    <div className="flex items-center gap-3">
+      <span className="flex size-9 items-center justify-center border border-[#d9dfd4] bg-[#f1f2ea] text-[#315c3d]">
+        {icon}
+      </span>
+      <div>
+        <p className="text-[0.62rem] font-semibold tracking-[0.14em] text-[#7a8678] uppercase">
+          {eyebrow}
+        </p>
+        <h2 id={id} className="font-serif text-2xl tracking-[-0.025em] text-[#244b36]">
+          {title}
+        </h2>
+      </div>
+    </div>
+  );
+}
+
+function Metric({
+  label,
+  value,
+  detail,
+  tone = "green",
+}: {
+  label: string;
+  value: number | null;
+  detail: string;
+  tone?: "green" | "amber" | "rust";
+}) {
+  const numberColor =
+    tone === "amber"
+      ? "text-[#9a7137]"
+      : tone === "rust"
+        ? "text-[#a34c3b]"
+        : "text-[#244b36]";
+
+  return (
+    <div className="border-b border-r border-[#e5e8df] px-4 py-4 last:border-r-0 sm:px-5 sm:py-5">
+      <p className="text-xs font-medium text-[#69776b]">{label}</p>
+      <p
+        className={`mt-2 font-serif text-3xl tabular-nums tracking-tight ${numberColor}`}
+        aria-live={value === null ? "polite" : undefined}
+      >
+        {value ?? <span className="text-base text-[#899287]">Loading</span>}
+      </p>
+      <p className="mt-1 text-[0.68rem] text-[#869084]">{detail}</p>
+    </div>
+  );
+}
+
+function LoadingNote({ children }: { children: ReactNode }) {
+  return (
+    <p role="status" className="flex items-center gap-2 py-3 text-sm text-[#718071]">
+      <LoaderCircle className="size-4 motion-safe:animate-spin" aria-hidden="true" />
+      {children}
+    </p>
+  );
+}
+
+function StatisticsError({
+  message,
+  label,
+}: {
+  message: string;
+  label: string;
+}) {
+  return (
+    <div role="alert" className="mt-3 flex items-start gap-2 text-sm text-[#8a4437]">
+      <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+      <p>
+        {label} unavailable. No partial count is shown. {message}
+      </p>
+    </div>
+  );
+}
+
+function RecentOrder({ order }: { order: StoreOrderSummary }) {
+  const label = ORDER_STATUS_LABELS[order.status] ?? order.status;
+  const tone =
+    order.status === "delivered"
+      ? "bg-[#eaf1e8] text-[#315c3d]"
+      : order.status === "cancelled"
+        ? "bg-[#f7eae6] text-[#91483c]"
+        : order.status === "pending"
+          ? "bg-[#f7f0e3] text-[#785b31]"
+          : "bg-[#edf1ed] text-[#526657]";
+
+  return (
+    <article className="grid gap-3 py-4 sm:grid-cols-[minmax(0,1fr)_minmax(13rem,auto)_auto] sm:items-center">
+      <div className="min-w-0">
+        <p className="font-medium text-[#294633]">{order.orderNumber}</p>
+        <p className="mt-1 text-xs text-[#788377]">
+          {formatDate(order.createdAt)} · {order.itemCount}{" "}
+          {order.itemCount === 1 ? "item" : "items"}
+        </p>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <Badge className={tone}>{label}</Badge>
+        <span className="text-xs capitalize text-[#718071]">
+          {order.paymentMethod === "cod" ? "Cash on delivery" : "Stripe"} ·{" "}
+          {order.paymentStatus.replaceAll("_", " ")}
+        </span>
+      </div>
+      <div className="flex items-center justify-between gap-3 sm:justify-end">
+        <span className="font-medium tabular-nums text-[#244b36]">
+          {formatProductPrice(order.totalAmount)}
+        </span>
+      </div>
+    </article>
+  );
+}
+
+function formatDate(value: string): string {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? "Date unavailable"
+    : new Intl.DateTimeFormat("en", {
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+      }).format(date);
+}
+
+function getErrorMessage(error: unknown, fallback: string): string {
+  return error instanceof Error ? error.message : fallback;
+}

@@ -10,12 +10,17 @@ import type {
   CreateStripeCheckoutPayload,
   CustomerOrderData,
   CustomerOrderListData,
+  OrderStatus,
+  StoreOrderListData,
   StripeCheckoutData,
 } from "@/lib/order-types";
 import type {
+  MyStoreProductListQuery,
   ProductDetailData,
   ProductListData,
   ProductListQuery,
+  ProductUpdatePayload,
+  ProductWritePayload,
 } from "@/lib/product-types";
 import type { StoreDetailData, StoreListData } from "@/lib/store-types";
 
@@ -158,6 +163,21 @@ export const orderApi = {
       `/api/orders/my/${encodeURIComponent(orderId)}/cancel`,
       { method: "POST", signal }
     ),
+  getStoreOrders: (
+    page: number,
+    limit: number,
+    status?: OrderStatus,
+    signal?: AbortSignal
+  ) => {
+    const query = new URLSearchParams({
+      page: String(page),
+      limit: String(limit),
+    });
+    if (status) query.set("status", status);
+    return request<StoreOrderListData>(`/api/orders/store?${query}`, {
+      signal,
+    });
+  },
 };
 
 export const productApi = {
@@ -180,6 +200,45 @@ export const productApi = {
       `/api/products/${encodeURIComponent(productId)}`,
       { signal }
     ),
+  getMyStoreProducts: (
+    query: MyStoreProductListQuery = {},
+    signal?: AbortSignal
+  ) => {
+    const params = new URLSearchParams();
+    if (query.page !== undefined) params.set("page", String(query.page));
+    if (query.limit !== undefined) params.set("limit", String(query.limit));
+    if (query.search) params.set("search", query.search);
+    if (query.category) params.set("category", query.category);
+    if (query.sort) params.set("sort", query.sort);
+    const queryString = params.toString();
+    return request<ProductListData>(
+      `/api/products/my-store${queryString ? `?${queryString}` : ""}`,
+      { signal }
+    );
+  },
+  createProduct: (payload: ProductWritePayload) =>
+    request<ProductDetailData>("/api/products", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  updateProduct: (
+    productId: string,
+    payload: ProductUpdatePayload,
+    signal?: AbortSignal
+  ) =>
+    request<ProductDetailData>(
+      `/api/products/${encodeURIComponent(productId)}`,
+      {
+        method: "PATCH",
+        body: JSON.stringify(payload),
+        signal,
+      }
+    ),
+  deactivateProduct: (productId: string, signal?: AbortSignal) =>
+    request<ProductDetailData>(
+      `/api/products/${encodeURIComponent(productId)}`,
+      { method: "DELETE", signal }
+    ),
 };
 
 export const storeApi = {
@@ -189,6 +248,8 @@ export const storeApi = {
     request<StoreDetailData>(`/api/stores/${encodeURIComponent(storeId)}`, {
       signal,
     }),
+  getMyStore: (signal?: AbortSignal) =>
+    request<StoreDetailData>("/api/stores/my-store", { signal }),
 };
 
 export const cartApi = {

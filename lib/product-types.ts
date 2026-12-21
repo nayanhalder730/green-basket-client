@@ -43,6 +43,29 @@ export interface ProductListQuery {
   sort?: ProductSort;
 }
 
+export interface MyStoreProductListQuery {
+  page?: number;
+  limit?: number;
+  search?: string;
+  category?: string;
+  sort?: ProductSort;
+}
+
+export interface ProductWritePayload {
+  name: string;
+  slug?: string;
+  description: string;
+  price: number;
+  discountPrice?: number | null;
+  category: string;
+  brand?: string | null;
+  images?: string[];
+  stock: number;
+  unit: string;
+}
+
+export type ProductUpdatePayload = Partial<ProductWritePayload>;
+
 export interface ProductListData {
   products: Product[];
   pagination: Pagination;
