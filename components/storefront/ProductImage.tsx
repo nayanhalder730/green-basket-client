@@ -36,8 +36,9 @@ export function ProductImage({
     >
       {imageUnavailable ? (
         <div
-          role="img"
-          aria-label={`${alt} — image unavailable`}
+          role={alt ? "img" : undefined}
+          aria-label={alt ? `${alt} — image unavailable` : undefined}
+          aria-hidden={!alt}
           className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-[#e8e9df] text-[#61735e]"
         >
           <span className="flex size-14 items-center justify-center rounded-full border border-[#c9d2c3] bg-[#f4f2e9]">
