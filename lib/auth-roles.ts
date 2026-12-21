@@ -13,6 +13,7 @@ export const STORE_MANAGER_DASHBOARD = "/dashboard/store-manager";
 export const ADMIN_DASHBOARD = "/dashboard/admin";
 
 const PAYMENT_RETURN_PATHS = new Set(["/payment/success", "/payment/cancel"]);
+const PRODUCT_DETAIL_PATH_PATTERN = /^\/products\/[0-9a-fA-F]{24}$/;
 
 export const DASHBOARD_PATHS: Readonly<Record<UserRole, string>> = Object.freeze({
   [ROLES.CUSTOMER]: CUSTOMER_DASHBOARD,
@@ -55,6 +56,9 @@ export function resolvePostLoginDestination(
   if (!safePath) return fallback;
 
   const pathname = safePath.split(/[?#]/, 1)[0];
+  if (role === "customer" && PRODUCT_DETAIL_PATH_PATTERN.test(pathname)) {
+    return safePath;
+  }
   if (role === "customer" && PAYMENT_RETURN_PATHS.has(pathname)) {
     return safePath;
   }
@@ -73,6 +77,12 @@ export function buildPaymentLoginUrl(returnPath: string): string | null {
   return `/login?next=${encodeURIComponent(safePath)}`;
 }
 
+export function buildProductLoginUrl(productId: string): string | null {
+  if (!/^[0-9a-fA-F]{24}$/.test(productId)) return null;
+  const returnPath = `/products/${productId}`;
+  return `/login?next=${encodeURIComponent(returnPath)}`;
+}
+
 /** Redirect target for an already-authenticated visitor on the login page. */
 export function resolveAuthenticatedLoginRedirect(
   user: { role: UserRole } | null
@@ -87,7 +97,7 @@ export function isRoleAllowed(
   return allowed.includes(role);
 }
 
-/** Only allow internal dashboard paths and customer payment returns. */
+/** Only allow internal dashboards, payment returns, and product details. */
 export function sanitizeRedirectPath(value: string | null | undefined): string | null {
   if (typeof value !== "string" || !value) return null;
 
@@ -98,6 +108,10 @@ export function sanitizeRedirectPath(value: string | null | undefined): string |
     !value.includes("\\") &&
     !value.includes("#")
   ) {
+    return value;
+  }
+
+  if (PRODUCT_DETAIL_PATH_PATTERN.test(value)) {
     return value;
   }
 

@@ -3,7 +3,14 @@ import type {
   RegisterPayload,
   UserResponseData,
 } from "@/lib/auth-types";
+import type { AddCartItemPayload, CartData, UpdateCartItemPayload } from "@/lib/cart-types";
 import type { PaymentResult } from "@/lib/payment-types";
+import type {
+  ProductDetailData,
+  ProductListData,
+  ProductListQuery,
+} from "@/lib/product-types";
+import type { StoreDetailData, StoreListData } from "@/lib/store-types";
 
 const DEFAULT_API_URL = "http://localhost:5000";
 
@@ -106,4 +113,65 @@ export const paymentApi = {
     const query = new URLSearchParams({ order_id: orderId });
     return request<PaymentResult>(`/api/payments/cancel?${query}`, { signal });
   },
+};
+
+export const productApi = {
+  list: (query: ProductListQuery = {}, signal?: AbortSignal) => {
+    const params = new URLSearchParams();
+    if (query.page !== undefined) params.set("page", String(query.page));
+    if (query.limit !== undefined) params.set("limit", String(query.limit));
+    if (query.search) params.set("search", query.search);
+    if (query.category) params.set("category", query.category);
+    if (query.storeId) params.set("storeId", query.storeId);
+    if (query.sort) params.set("sort", query.sort);
+    const queryString = params.toString();
+    return request<ProductListData>(
+      `/api/products${queryString ? `?${queryString}` : ""}`,
+      { signal }
+    );
+  },
+  getById: (productId: string, signal?: AbortSignal) =>
+    request<ProductDetailData>(
+      `/api/products/${encodeURIComponent(productId)}`,
+      { signal }
+    ),
+};
+
+export const storeApi = {
+  list: (signal?: AbortSignal) =>
+    request<StoreListData>("/api/stores", { signal }),
+  getById: (storeId: string, signal?: AbortSignal) =>
+    request<StoreDetailData>(`/api/stores/${encodeURIComponent(storeId)}`, {
+      signal,
+    }),
+};
+
+export const cartApi = {
+  get: (signal?: AbortSignal) => request<CartData>("/api/cart", { signal }),
+  addItem: (payload: AddCartItemPayload, signal?: AbortSignal) =>
+    request<CartData>("/api/cart/items", {
+      method: "POST",
+      body: JSON.stringify(payload),
+      signal,
+    }),
+  updateItem: (
+    productId: string,
+    payload: UpdateCartItemPayload,
+    signal?: AbortSignal
+  ) =>
+    request<CartData>(
+      `/api/cart/items/${encodeURIComponent(productId)}`,
+      {
+        method: "PATCH",
+        body: JSON.stringify(payload),
+        signal,
+      }
+    ),
+  removeItem: (productId: string, signal?: AbortSignal) =>
+    request<CartData>(
+      `/api/cart/items/${encodeURIComponent(productId)}`,
+      { method: "DELETE", signal }
+    ),
+  clear: (signal?: AbortSignal) =>
+    request<CartData>("/api/cart", { method: "DELETE", signal }),
 };

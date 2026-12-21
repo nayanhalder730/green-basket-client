@@ -12,6 +12,7 @@ import {
   STORE_MANAGER_DASHBOARD,
   STORE_MANAGER_ONLY,
   buildPaymentLoginUrl,
+  buildProductLoginUrl,
   getDashboardPath,
   getRoleLabel,
   isRoleAllowed,
@@ -138,6 +139,29 @@ test("customer login preserves safe payment return URLs and their query strings"
     null
   );
   assert.equal(sanitizeRedirectPath("/payment/success#external"), null);
+});
+
+test("customer login accepts only valid product detail return paths", () => {
+  const productId = "507f1f77bcf86cd799439011";
+  const productPath = `/products/${productId}`;
+
+  assert.equal(sanitizeRedirectPath(productPath), productPath);
+  assert.equal(
+    buildProductLoginUrl(productId),
+    `/login?next=${encodeURIComponent(productPath)}`
+  );
+  assert.equal(
+    resolvePostLoginDestination("customer", productPath),
+    productPath
+  );
+  assert.equal(
+    resolvePostLoginDestination("admin", productPath),
+    ADMIN_DASHBOARD
+  );
+  assert.equal(buildProductLoginUrl("not-an-id"), null);
+  assert.equal(sanitizeRedirectPath("/products/507f1f77bcf86cd799439011/extra"), null);
+  assert.equal(sanitizeRedirectPath("/products/507f1f77bcf86cd799439011?next=https://evil.test"), null);
+  assert.equal(sanitizeRedirectPath("/products/../dashboard"), null);
 });
 
 test("post-login rejects invalid, unsafe, or cross-role destinations", () => {
