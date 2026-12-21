@@ -12,6 +12,8 @@ export const CUSTOMER_DASHBOARD = "/dashboard/customer";
 export const STORE_MANAGER_DASHBOARD = "/dashboard/store-manager";
 export const ADMIN_DASHBOARD = "/dashboard/admin";
 
+const PAYMENT_RETURN_PATHS = new Set(["/payment/success", "/payment/cancel"]);
+
 export const DASHBOARD_PATHS: Readonly<Record<UserRole, string>> = Object.freeze({
   [ROLES.CUSTOMER]: CUSTOMER_DASHBOARD,
   [ROLES.STORE_MANAGER]: STORE_MANAGER_DASHBOARD,
@@ -53,9 +55,22 @@ export function resolvePostLoginDestination(
   if (!safePath) return fallback;
 
   const pathname = safePath.split(/[?#]/, 1)[0];
+  if (role === "customer" && PAYMENT_RETURN_PATHS.has(pathname)) {
+    return safePath;
+  }
   if (pathname === "/dashboard" || pathname === fallback) return fallback;
   if (pathname.startsWith(`${fallback}/`)) return safePath;
   return fallback;
+}
+
+export function buildPaymentLoginUrl(returnPath: string): string | null {
+  const safePath = sanitizeRedirectPath(returnPath);
+  if (!safePath) return null;
+
+  const pathname = safePath.split(/[?#]/, 1)[0];
+  if (!PAYMENT_RETURN_PATHS.has(pathname)) return null;
+
+  return `/login?next=${encodeURIComponent(safePath)}`;
 }
 
 /** Redirect target for an already-authenticated visitor on the login page. */
@@ -72,9 +87,20 @@ export function isRoleAllowed(
   return allowed.includes(role);
 }
 
-/** Only allow internal dashboard paths as post-login destinations. */
+/** Only allow internal dashboard paths and customer payment returns. */
 export function sanitizeRedirectPath(value: string | null | undefined): string | null {
   if (typeof value !== "string" || !value) return null;
+
+  const pathname = value.split(/[?#]/, 1)[0];
+  if (
+    PAYMENT_RETURN_PATHS.has(pathname) &&
+    !value.startsWith("//") &&
+    !value.includes("\\") &&
+    !value.includes("#")
+  ) {
+    return value;
+  }
+
   if (value === "/dashboard" || value.startsWith("/dashboard/")) {
     if (value.startsWith("//") || value.includes("\\") || value.includes("..")) {
       return null;

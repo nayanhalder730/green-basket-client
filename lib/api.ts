@@ -3,6 +3,7 @@ import type {
   RegisterPayload,
   UserResponseData,
 } from "@/lib/auth-types";
+import type { PaymentResult } from "@/lib/payment-types";
 
 const DEFAULT_API_URL = "http://localhost:5000";
 
@@ -94,4 +95,15 @@ export const authApi = {
   refresh: () =>
     request<UserResponseData>("/api/auth/refresh", { method: "POST" }),
   logout: () => request<void>("/api/auth/logout", { method: "POST" }),
+};
+
+export const paymentApi = {
+  getSuccess: (sessionId: string, signal?: AbortSignal) => {
+    const query = new URLSearchParams({ session_id: sessionId });
+    return request<PaymentResult>(`/api/payments/success?${query}`, { signal });
+  },
+  getCancel: (orderId: string, signal?: AbortSignal) => {
+    const query = new URLSearchParams({ order_id: orderId });
+    return request<PaymentResult>(`/api/payments/cancel?${query}`, { signal });
+  },
 };

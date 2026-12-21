@@ -11,6 +11,7 @@ import {
   CUSTOMER_ONLY,
   STORE_MANAGER_DASHBOARD,
   STORE_MANAGER_ONLY,
+  buildPaymentLoginUrl,
   getDashboardPath,
   getRoleLabel,
   isRoleAllowed,
@@ -108,6 +109,35 @@ test("post-login preserves a safe intended destination for the same role", () =>
     resolvePostLoginDestination("admin", "/dashboard/admin/users"),
     "/dashboard/admin/users"
   );
+});
+
+test("customer login preserves safe payment return URLs and their query strings", () => {
+  const successReturn = "/payment/success?session_id=cs_test_Abc123";
+  const cancelReturn = "/payment/cancel?order_id=507f1f77bcf86cd799439011";
+
+  assert.equal(sanitizeRedirectPath(successReturn), successReturn);
+  assert.equal(sanitizeRedirectPath(cancelReturn), cancelReturn);
+  assert.equal(
+    buildPaymentLoginUrl(successReturn),
+    `/login?next=${encodeURIComponent(successReturn)}`
+  );
+  assert.equal(
+    resolvePostLoginDestination("customer", successReturn),
+    successReturn
+  );
+  assert.equal(
+    resolvePostLoginDestination("customer", cancelReturn),
+    cancelReturn
+  );
+  assert.equal(
+    resolvePostLoginDestination("admin", successReturn),
+    ADMIN_DASHBOARD
+  );
+  assert.equal(
+    sanitizeRedirectPath("/payment/success/extra?session_id=cs_test_Abc123"),
+    null
+  );
+  assert.equal(sanitizeRedirectPath("/payment/success#external"), null);
 });
 
 test("post-login rejects invalid, unsafe, or cross-role destinations", () => {
