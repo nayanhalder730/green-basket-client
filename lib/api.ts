@@ -31,6 +31,11 @@ import type {
   CreateAdminManagerPayload,
   UpdateAdminManagerStatusPayload,
 } from "@/lib/admin-types";
+import type {
+  AdminOrderData,
+  AdminOrderListData,
+  AdminOrderListQuery,
+} from "@/lib/admin-order-types";
 
 const DEFAULT_API_URL = "http://localhost:5000";
 
@@ -149,6 +154,32 @@ export const paymentApi = {
 export const adminApi = {
   getDashboardStats: (signal?: AbortSignal) =>
     request<AdminDashboardStats>("/api/admin/dashboard/stats", { signal }),
+  getOrders: (query: AdminOrderListQuery = {}, signal?: AbortSignal) => {
+    const params = new URLSearchParams();
+    if (query.page !== undefined) params.set("page", String(query.page));
+    if (query.limit !== undefined) params.set("limit", String(query.limit));
+    if (query.status) params.set("status", query.status);
+    if (query.paymentStatus) {
+      params.set("paymentStatus", query.paymentStatus);
+    }
+    if (query.paymentMethod) {
+      params.set("paymentMethod", query.paymentMethod);
+    }
+    const storeId = query.storeId?.trim();
+    if (storeId) params.set("storeId", storeId);
+    const customerId = query.customerId?.trim();
+    if (customerId) params.set("customerId", customerId);
+    const queryString = params.toString();
+    return request<AdminOrderListData>(
+      `/api/admin/orders${queryString ? `?${queryString}` : ""}`,
+      { signal }
+    );
+  },
+  getOrderById: (orderId: string, signal?: AbortSignal) =>
+    request<AdminOrderData>(
+      `/api/admin/orders/${encodeURIComponent(orderId)}`,
+      { signal }
+    ),
   getManagers: (query: AdminManagerListQuery = {}, signal?: AbortSignal) => {
     const params = new URLSearchParams();
     if (query.page !== undefined) params.set("page", String(query.page));

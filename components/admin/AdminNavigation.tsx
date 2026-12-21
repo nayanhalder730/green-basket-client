@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, UsersRound } from "lucide-react";
+import { ClipboardList, LayoutDashboard, UsersRound } from "lucide-react";
 
 const LINKS = [
   {
@@ -14,6 +14,11 @@ const LINKS = [
     href: "/dashboard/admin/managers",
     label: "Store Managers",
     icon: UsersRound,
+  },
+  {
+    href: "/dashboard/admin/orders",
+    label: "Orders",
+    icon: ClipboardList,
   },
 ] as const;
 
@@ -29,7 +34,7 @@ export function AdminNavigation() {
         {LINKS.map(({ href, label, icon: Icon }) => {
           const isActive =
             pathname === href ||
-            (href === "/dashboard/admin/managers" &&
+            (href !== "/dashboard/admin" &&
               pathname.startsWith(`${href}/`));
 
           return (
