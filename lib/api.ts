@@ -23,6 +23,14 @@ import type {
   ProductWritePayload,
 } from "@/lib/product-types";
 import type { StoreDetailData, StoreListData } from "@/lib/store-types";
+import type {
+  AdminDashboardStats,
+  AdminManagerData,
+  AdminManagerListData,
+  AdminManagerListQuery,
+  CreateAdminManagerPayload,
+  UpdateAdminManagerStatusPayload,
+} from "@/lib/admin-types";
 
 const DEFAULT_API_URL = "http://localhost:5000";
 
@@ -136,6 +144,47 @@ export const paymentApi = {
     const query = new URLSearchParams({ order_id: orderId });
     return request<PaymentResult>(`/api/payments/cancel?${query}`, { signal });
   },
+};
+
+export const adminApi = {
+  getDashboardStats: (signal?: AbortSignal) =>
+    request<AdminDashboardStats>("/api/admin/dashboard/stats", { signal }),
+  getManagers: (query: AdminManagerListQuery = {}, signal?: AbortSignal) => {
+    const params = new URLSearchParams();
+    if (query.page !== undefined) params.set("page", String(query.page));
+    if (query.limit !== undefined) params.set("limit", String(query.limit));
+    if (query.isActive !== undefined) {
+      params.set("isActive", String(query.isActive));
+    }
+    const queryString = params.toString();
+    return request<AdminManagerListData>(
+      `/api/admin/managers${queryString ? `?${queryString}` : ""}`,
+      { signal }
+    );
+  },
+  getManagerById: (managerId: string, signal?: AbortSignal) =>
+    request<AdminManagerData>(
+      `/api/admin/managers/${encodeURIComponent(managerId)}`,
+      { signal }
+    ),
+  createManager: (payload: CreateAdminManagerPayload) =>
+    request<AdminManagerData>("/api/admin/managers", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  updateManagerStatus: (
+    managerId: string,
+    payload: UpdateAdminManagerStatusPayload,
+    signal?: AbortSignal
+  ) =>
+    request<AdminManagerData>(
+      `/api/admin/managers/${encodeURIComponent(managerId)}/status`,
+      {
+        method: "PATCH",
+        body: JSON.stringify(payload),
+        signal,
+      }
+    ),
 };
 
 export const orderApi = {

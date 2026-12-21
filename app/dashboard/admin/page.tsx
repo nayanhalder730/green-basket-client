@@ -1,11 +1,5 @@
-import { DashboardPlaceholder } from "@/components/auth/DashboardPlaceholder";
+import { AdminDashboardExperience } from "@/components/admin/AdminDashboardExperience";
 
 export default function AdminDashboardPage() {
-  return (
-    <DashboardPlaceholder
-      label="ADMIN DASHBOARD"
-      title="GreenBasket control centre"
-      description="Platform-wide tools will live here."
-    />
-  );
+  return <AdminDashboardExperience />;
 }
