@@ -2,7 +2,12 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CirclePlus, LayoutDashboard, Package } from "lucide-react";
+import {
+  CirclePlus,
+  ClipboardList,
+  LayoutDashboard,
+  Package,
+} from "lucide-react";
 
 const LINKS = [
   {
@@ -14,6 +19,11 @@ const LINKS = [
     href: "/dashboard/store-manager/products",
     label: "My Products",
     icon: Package,
+  },
+  {
+    href: "/dashboard/store-manager/orders",
+    label: "Orders",
+    icon: ClipboardList,
   },
   {
     href: "/dashboard/store-manager/products/new",
@@ -36,7 +46,9 @@ export function StoreManagerNavigation() {
             pathname === href ||
             (href === "/dashboard/store-manager/products" &&
               pathname.startsWith(`${href}/`) &&
-              pathname !== "/dashboard/store-manager/products/new");
+              pathname !== "/dashboard/store-manager/products/new") ||
+            (href === "/dashboard/store-manager/orders" &&
+              pathname.startsWith(`${href}/`));
 
           return (
             <Link

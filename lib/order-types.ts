@@ -117,6 +117,14 @@ export interface StoreOrderListData {
   pagination: CustomerOrderPagination;
 }
 
+export interface StoreOrderDetailData {
+  order: CustomerOrder;
+}
+
+export interface UpdateStoreOrderStatusPayload {
+  status: OrderStatus;
+}
+
 export interface CreateCodOrderPayload {
   paymentMethod: "cod";
   deliveryInfo: DeliveryInfo;

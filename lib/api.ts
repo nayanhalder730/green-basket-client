@@ -11,8 +11,10 @@ import type {
   CustomerOrderData,
   CustomerOrderListData,
   OrderStatus,
+  StoreOrderDetailData,
   StoreOrderListData,
   StripeCheckoutData,
+  UpdateStoreOrderStatusPayload,
 } from "@/lib/order-types";
 import type {
   MyStoreProductListQuery,
@@ -457,6 +459,24 @@ export const orderApi = {
       signal,
     });
   },
+  getStoreOrderDetails: (orderId: string, signal?: AbortSignal) =>
+    request<StoreOrderDetailData>(
+      `/api/orders/store/${encodeURIComponent(orderId)}`,
+      { signal }
+    ),
+  updateStoreOrderStatus: (
+    orderId: string,
+    payload: UpdateStoreOrderStatusPayload,
+    signal?: AbortSignal
+  ) =>
+    request<StoreOrderDetailData>(
+      `/api/orders/store/${encodeURIComponent(orderId)}/status`,
+      {
+        method: "PATCH",
+        body: JSON.stringify(payload),
+        signal,
+      }
+    ),
 };
 
 export const productApi = {

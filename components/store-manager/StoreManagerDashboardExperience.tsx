@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
+import Link from "next/link";
 import {
   AlertTriangle,
   LoaderCircle,
@@ -502,7 +503,12 @@ function RecentOrder({ order }: { order: StoreOrderSummary }) {
   return (
     <article className="grid gap-3 py-4 sm:grid-cols-[minmax(0,1fr)_minmax(13rem,auto)_auto] sm:items-center">
       <div className="min-w-0">
-        <p className="font-medium text-[#294633]">{order.orderNumber}</p>
+        <Link
+          href={`/dashboard/store-manager/orders/${encodeURIComponent(order.id)}`}
+          className="font-medium text-[#294633] underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#315b42]"
+        >
+          {order.orderNumber}
+        </Link>
         <p className="mt-1 text-xs text-[#788377]">
           {formatDate(order.createdAt)} · {order.itemCount}{" "}
           {order.itemCount === 1 ? "item" : "items"}
@@ -519,6 +525,12 @@ function RecentOrder({ order }: { order: StoreOrderSummary }) {
         <span className="font-medium tabular-nums text-[#244b36]">
           {formatProductPrice(order.totalAmount)}
         </span>
+        <Link
+          href={`/dashboard/store-manager/orders/${encodeURIComponent(order.id)}`}
+          className="text-xs font-semibold text-[#315b42] underline-offset-4 hover:underline"
+        >
+          View
+        </Link>
       </div>
     </article>
   );
