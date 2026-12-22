@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import {
   ClipboardList,
   LayoutDashboard,
+  Package,
   Store,
   UsersRound,
 } from "lucide-react";
@@ -24,6 +25,11 @@ const LINKS = [
     href: "/dashboard/admin/stores",
     label: "Stores",
     icon: Store,
+  },
+  {
+    href: "/dashboard/admin/products",
+    label: "Products",
+    icon: Package,
   },
   {
     href: "/dashboard/admin/orders",

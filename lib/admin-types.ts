@@ -1,4 +1,5 @@
 import type { AuthProvider } from "@/lib/auth-types";
+import type { Product, ProductSort } from "@/lib/product-types";
 import type { Store } from "@/lib/store-types";
 
 export interface AdminPagination {
@@ -141,4 +142,56 @@ export interface CreateAdminManagerPayload {
 
 export interface UpdateAdminManagerStatusPayload {
   isActive: boolean;
+}
+
+export interface AdminProduct extends Product {
+  store: AdminStoreSummary | null;
+}
+
+export interface AdminProductListQuery {
+  page?: number;
+  limit?: number;
+  search?: string;
+  category?: string;
+  storeId?: string;
+  isActive?: boolean;
+  isFeatured?: boolean;
+  sort?: ProductSort;
+}
+
+export interface AdminProductListData {
+  products: AdminProduct[];
+  pagination: AdminPagination;
+}
+
+export interface AdminProductDetailData {
+  product: AdminProduct;
+}
+
+export interface AdminProductProfilePayload {
+  name: string;
+  slug?: string;
+  description: string;
+  price: number;
+  discountPrice?: number | null;
+  category: string;
+  brand?: string | null;
+  images?: string[];
+  stock: number;
+  unit: string;
+}
+
+export interface CreateAdminProductPayload extends AdminProductProfilePayload {
+  storeId: string;
+  isFeatured?: boolean;
+}
+
+export type UpdateAdminProductPayload = Partial<AdminProductProfilePayload> & {
+  isFeatured?: boolean;
+  isActive?: boolean;
+  storeId?: string;
+};
+
+export interface AdminProductMutationData {
+  product: Product;
 }

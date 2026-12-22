@@ -29,11 +29,18 @@ import type {
   AdminManagerData,
   AdminManagerListData,
   AdminManagerListQuery,
+  AdminProductDetailData,
+  AdminProductListData,
+  AdminProductListQuery,
+  AdminProductMutationData,
+  AdminStore,
   AdminStoreData,
   AdminStoreListData,
   AdminStoreListQuery,
+  CreateAdminProductPayload,
   CreateAdminStorePayload,
   CreateAdminManagerPayload,
+  UpdateAdminProductPayload,
   UpdateAdminStorePayload,
   UpdateAdminManagerStatusPayload,
 } from "@/lib/admin-types";
@@ -166,6 +173,36 @@ async function getAdminManagersAcrossPages(
   }
 }
 
+async function getAdminStoresAcrossPages(
+  signal?: AbortSignal
+): Promise<AdminStore[]> {
+  const stores: AdminStore[] = [];
+  let page = 1;
+
+  while (true) {
+    const params = new URLSearchParams({
+      page: String(page),
+      limit: "50",
+    });
+    const data = await request<AdminStoreListData>(
+      `/api/admin/stores?${params}`,
+      { signal }
+    );
+    stores.push(...data.stores);
+    if (!data.pagination.hasNextPage) return stores;
+    if (
+      data.pagination.page < page ||
+      data.pagination.page >= data.pagination.totalPages
+    ) {
+      throw new ApiRequestError(
+        "Store pages could not be loaded. Please try again.",
+        502
+      );
+    }
+    page = data.pagination.page + 1;
+  }
+}
+
 export const authApi = {
   getMe: () => request<UserResponseData>("/api/auth/me"),
   login: (payload: LoginPayload) =>
@@ -234,6 +271,7 @@ export const adminApi = {
       `/api/admin/stores/${encodeURIComponent(storeId)}`,
       { signal }
     ),
+  getStoresAcrossPages: getAdminStoresAcrossPages,
   createStore: (payload: CreateAdminStorePayload, signal?: AbortSignal) =>
     request<StoreDetailData>("/api/stores", {
       method: "POST",
@@ -256,6 +294,67 @@ export const adminApi = {
   deactivateStore: (storeId: string, signal?: AbortSignal) =>
     request<StoreDetailData>(
       `/api/stores/${encodeURIComponent(storeId)}`,
+      { method: "DELETE", signal }
+    ),
+  getProducts: (
+    query: AdminProductListQuery = {},
+    signal?: AbortSignal
+  ) => {
+    const params = new URLSearchParams();
+    if (query.page !== undefined) params.set("page", String(query.page));
+    if (query.limit !== undefined) params.set("limit", String(query.limit));
+    const search = query.search?.trim();
+    if (search) params.set("search", search);
+    const category = query.category
+      ?.trim()
+      .replace(/\s+/g, " ")
+      .toLowerCase();
+    if (category) params.set("category", category);
+    const storeId = query.storeId?.trim();
+    if (storeId) params.set("storeId", storeId);
+    if (query.isActive !== undefined) {
+      params.set("isActive", String(query.isActive));
+    }
+    if (query.isFeatured !== undefined) {
+      params.set("isFeatured", String(query.isFeatured));
+    }
+    if (query.sort) params.set("sort", query.sort);
+    const queryString = params.toString();
+    return request<AdminProductListData>(
+      `/api/admin/products${queryString ? `?${queryString}` : ""}`,
+      { signal }
+    );
+  },
+  getProductById: (productId: string, signal?: AbortSignal) =>
+    request<AdminProductDetailData>(
+      `/api/admin/products/${encodeURIComponent(productId)}`,
+      { signal }
+    ),
+  createProduct: (
+    payload: CreateAdminProductPayload,
+    signal?: AbortSignal
+  ) =>
+    request<AdminProductMutationData>("/api/products/admin", {
+      method: "POST",
+      body: JSON.stringify(payload),
+      signal,
+    }),
+  updateProduct: (
+    productId: string,
+    payload: UpdateAdminProductPayload,
+    signal?: AbortSignal
+  ) =>
+    request<AdminProductMutationData>(
+      `/api/products/admin/${encodeURIComponent(productId)}`,
+      {
+        method: "PATCH",
+        body: JSON.stringify(payload),
+        signal,
+      }
+    ),
+  deactivateProduct: (productId: string, signal?: AbortSignal) =>
+    request<AdminProductMutationData>(
+      `/api/products/admin/${encodeURIComponent(productId)}`,
       { method: "DELETE", signal }
     ),
   getOrders: (query: AdminOrderListQuery = {}, signal?: AbortSignal) => {
