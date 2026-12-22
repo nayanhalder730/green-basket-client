@@ -2,7 +2,12 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ClipboardList, LayoutDashboard, UsersRound } from "lucide-react";
+import {
+  ClipboardList,
+  LayoutDashboard,
+  Store,
+  UsersRound,
+} from "lucide-react";
 
 const LINKS = [
   {
@@ -14,6 +19,11 @@ const LINKS = [
     href: "/dashboard/admin/managers",
     label: "Store Managers",
     icon: UsersRound,
+  },
+  {
+    href: "/dashboard/admin/stores",
+    label: "Stores",
+    icon: Store,
   },
   {
     href: "/dashboard/admin/orders",

@@ -25,10 +25,16 @@ import type {
 import type { StoreDetailData, StoreListData } from "@/lib/store-types";
 import type {
   AdminDashboardStats,
+  AdminManager,
   AdminManagerData,
   AdminManagerListData,
   AdminManagerListQuery,
+  AdminStoreData,
+  AdminStoreListData,
+  AdminStoreListQuery,
+  CreateAdminStorePayload,
   CreateAdminManagerPayload,
+  UpdateAdminStorePayload,
   UpdateAdminManagerStatusPayload,
 } from "@/lib/admin-types";
 import type {
@@ -122,6 +128,44 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   return payload.data as T;
 }
 
+function buildAdminManagerListPath(query: AdminManagerListQuery): string {
+  const params = new URLSearchParams();
+  if (query.page !== undefined) params.set("page", String(query.page));
+  if (query.limit !== undefined) params.set("limit", String(query.limit));
+  if (query.isActive !== undefined) {
+    params.set("isActive", String(query.isActive));
+  }
+  const queryString = params.toString();
+  return `/api/admin/managers${queryString ? `?${queryString}` : ""}`;
+}
+
+async function getAdminManagersAcrossPages(
+  isActive?: boolean,
+  signal?: AbortSignal
+): Promise<AdminManager[]> {
+  const managers: AdminManager[] = [];
+  let page = 1;
+
+  while (true) {
+    const data = await request<AdminManagerListData>(
+      buildAdminManagerListPath({ page, limit: 50, isActive }),
+      { signal }
+    );
+    managers.push(...data.managers);
+    if (!data.pagination.hasNextPage) return managers;
+    if (
+      data.pagination.page < page ||
+      data.pagination.page >= data.pagination.totalPages
+    ) {
+      throw new ApiRequestError(
+        "Store Manager pages could not be loaded. Please try again.",
+        502
+      );
+    }
+    page = data.pagination.page + 1;
+  }
+}
+
 export const authApi = {
   getMe: () => request<UserResponseData>("/api/auth/me"),
   login: (payload: LoginPayload) =>
@@ -167,6 +211,53 @@ export const assistantApi = {
 export const adminApi = {
   getDashboardStats: (signal?: AbortSignal) =>
     request<AdminDashboardStats>("/api/admin/dashboard/stats", { signal }),
+  getStores: (query: AdminStoreListQuery = {}, signal?: AbortSignal) => {
+    const params = new URLSearchParams();
+    if (query.page !== undefined) params.set("page", String(query.page));
+    if (query.limit !== undefined) params.set("limit", String(query.limit));
+    const search = query.search?.trim();
+    if (search) params.set("search", search);
+    if (query.isActive !== undefined) {
+      params.set("isActive", String(query.isActive));
+    }
+    const managerId = query.managerId?.trim();
+    if (managerId) params.set("managerId", managerId);
+    if (query.sort) params.set("sort", query.sort);
+    const queryString = params.toString();
+    return request<AdminStoreListData>(
+      `/api/admin/stores${queryString ? `?${queryString}` : ""}`,
+      { signal }
+    );
+  },
+  getStoreById: (storeId: string, signal?: AbortSignal) =>
+    request<AdminStoreData>(
+      `/api/admin/stores/${encodeURIComponent(storeId)}`,
+      { signal }
+    ),
+  createStore: (payload: CreateAdminStorePayload, signal?: AbortSignal) =>
+    request<StoreDetailData>("/api/stores", {
+      method: "POST",
+      body: JSON.stringify(payload),
+      signal,
+    }),
+  updateStore: (
+    storeId: string,
+    payload: UpdateAdminStorePayload,
+    signal?: AbortSignal
+  ) =>
+    request<StoreDetailData>(
+      `/api/stores/${encodeURIComponent(storeId)}`,
+      {
+        method: "PATCH",
+        body: JSON.stringify(payload),
+        signal,
+      }
+    ),
+  deactivateStore: (storeId: string, signal?: AbortSignal) =>
+    request<StoreDetailData>(
+      `/api/stores/${encodeURIComponent(storeId)}`,
+      { method: "DELETE", signal }
+    ),
   getOrders: (query: AdminOrderListQuery = {}, signal?: AbortSignal) => {
     const params = new URLSearchParams();
     if (query.page !== undefined) params.set("page", String(query.page));
@@ -193,17 +284,13 @@ export const adminApi = {
       `/api/admin/orders/${encodeURIComponent(orderId)}`,
       { signal }
     ),
-  getManagers: (query: AdminManagerListQuery = {}, signal?: AbortSignal) => {
-    const params = new URLSearchParams();
-    if (query.page !== undefined) params.set("page", String(query.page));
-    if (query.limit !== undefined) params.set("limit", String(query.limit));
-    if (query.isActive !== undefined) {
-      params.set("isActive", String(query.isActive));
-    }
-    const queryString = params.toString();
-    return request<AdminManagerListData>(
-      `/api/admin/managers${queryString ? `?${queryString}` : ""}`,
-      { signal }
+  getManagers: (query: AdminManagerListQuery = {}, signal?: AbortSignal) =>
+    request<AdminManagerListData>(buildAdminManagerListPath(query), { signal }),
+  getManagersAcrossPages: getAdminManagersAcrossPages,
+  getEligibleManagers: async (signal?: AbortSignal) => {
+    const managers = await getAdminManagersAcrossPages(true, signal);
+    return managers.filter(
+      (manager) => manager.isActive && manager.assignedStoreId === null
     );
   },
   getManagerById: (managerId: string, signal?: AbortSignal) =>

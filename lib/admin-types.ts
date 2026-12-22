@@ -1,4 +1,5 @@
 import type { AuthProvider } from "@/lib/auth-types";
+import type { Store } from "@/lib/store-types";
 
 export interface AdminPagination {
   page: number;
@@ -41,6 +42,66 @@ export interface AdminStoreSummary {
   logo: string | null;
   isActive: boolean;
 }
+
+export interface AdminStoreManagerSummary {
+  id: string;
+  name: string;
+  email: string;
+  phone: string | null;
+  role: "store_manager";
+  isActive: boolean;
+  assignedStoreId: string | null;
+}
+
+export interface AdminStore extends Store {
+  manager: AdminStoreManagerSummary | null;
+}
+
+export type AdminStoreSort =
+  | "newest"
+  | "oldest"
+  | "name_asc"
+  | "name_desc";
+
+export interface AdminStoreListQuery {
+  page?: number;
+  limit?: number;
+  search?: string;
+  isActive?: boolean;
+  managerId?: string;
+  sort?: AdminStoreSort;
+}
+
+export interface AdminStoreListData {
+  stores: AdminStore[];
+  pagination: AdminPagination;
+}
+
+export interface AdminStoreData {
+  store: AdminStore;
+}
+
+export interface AdminStoreProfilePayload {
+  name: string;
+  slug?: string;
+  description: string;
+  logo?: string | null;
+  banner?: string | null;
+  address: string;
+  phone: string;
+  email: string;
+}
+
+export interface CreateAdminStorePayload extends AdminStoreProfilePayload {
+  managerId: string;
+}
+
+export type UpdateAdminStorePayload = Partial<
+  AdminStoreProfilePayload
+> & {
+  isActive?: boolean;
+  managerId?: string;
+};
 
 export interface AdminManager {
   id: string;
