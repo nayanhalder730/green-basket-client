@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { CartProvider } from "@/components/storefront/CartProvider";
+import { StorefrontAssistant } from "@/components/storefront/StorefrontAssistant";
 import { StorefrontFooter } from "@/components/storefront/StorefrontFooter";
 import { StorefrontHeader } from "@/components/storefront/StorefrontHeader";
 
@@ -14,6 +15,7 @@ export default function StorefrontLayout({
         <StorefrontHeader />
         <main className="flex-1">{children}</main>
         <StorefrontFooter />
+        <StorefrontAssistant />
       </div>
     </CartProvider>
   );

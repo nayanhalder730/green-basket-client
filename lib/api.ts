@@ -36,6 +36,10 @@ import type {
   AdminOrderListData,
   AdminOrderListQuery,
 } from "@/lib/admin-order-types";
+import type {
+  AssistantRequest,
+  AssistantResponseData,
+} from "@/lib/assistant-types";
 
 const DEFAULT_API_URL = "http://localhost:5000";
 
@@ -149,6 +153,15 @@ export const paymentApi = {
     const query = new URLSearchParams({ order_id: orderId });
     return request<PaymentResult>(`/api/payments/cancel?${query}`, { signal });
   },
+};
+
+export const assistantApi = {
+  ask: (payload: AssistantRequest, signal?: AbortSignal) =>
+    request<AssistantResponseData>("/api/ai/assistant", {
+      method: "POST",
+      body: JSON.stringify(payload),
+      signal,
+    }),
 };
 
 export const adminApi = {
