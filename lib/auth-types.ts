@@ -52,3 +52,19 @@ export interface LoginPayload {
 export interface UserResponseData {
   user: PublicUser;
 }
+
+/** POST /api/auth/forgot-password request body. */
+export interface ForgotPasswordPayload {
+  email: string;
+}
+
+/** POST /api/auth/reset-password request body. */
+export interface ResetPasswordPayload {
+  token: string;
+  password: string;
+}
+
+/** Response `data` for /forgot-password and /reset-password. */
+export interface PasswordResetResponseData {
+  message: string;
+}

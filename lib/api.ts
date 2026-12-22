@@ -1,6 +1,9 @@
 import type {
+  ForgotPasswordPayload,
   LoginPayload,
+  PasswordResetResponseData,
   RegisterPayload,
+  ResetPasswordPayload,
   UserResponseData,
 } from "@/lib/auth-types";
 import type { AddCartItemPayload, CartData, UpdateCartItemPayload } from "@/lib/cart-types";
@@ -214,6 +217,16 @@ export const authApi = {
     }),
   register: (payload: RegisterPayload) =>
     request<UserResponseData>("/api/auth/register", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  forgotPassword: (payload: ForgotPasswordPayload) =>
+    request<PasswordResetResponseData>("/api/auth/forgot-password", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  resetPassword: (payload: ResetPasswordPayload) =>
+    request<PasswordResetResponseData>("/api/auth/reset-password", {
       method: "POST",
       body: JSON.stringify(payload),
     }),

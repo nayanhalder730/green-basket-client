@@ -21,15 +21,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
@@ -212,31 +203,12 @@ export default function LoginPage() {
                 Remember me
               </label>
 
-              <Dialog>
-                <DialogTrigger
-                  render={
-                    <Button
-                      type="button"
-                      variant="link"
-                      size="sm"
-                      className="h-auto p-0 text-xs"
-                    />
-                  }
-                >
-                  Forgot password?
-                </DialogTrigger>
-                <DialogContent>
-                  <DialogHeader>
-                    <DialogTitle>Password reset</DialogTitle>
-                    <DialogDescription>
-                      Automated password reset is not available yet. If you
-                      cannot sign in, please contact GreenBasket support or your
-                      store manager and we will help you regain access securely.
-                    </DialogDescription>
-                  </DialogHeader>
-                  <DialogFooter showCloseButton />
-                </DialogContent>
-              </Dialog>
+              <Link
+                href="/forgot-password"
+                className="flex cursor-pointer items-center gap-2 text-sm text-emerald-700 underline-offset-4 hover:underline dark:text-emerald-300"
+              >
+                Forgot password?
+              </Link>
             </div>
             <p className="-mt-2 text-xs text-muted-foreground">
               “Remember me” is a display preference only. Your session is
