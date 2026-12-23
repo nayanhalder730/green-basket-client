@@ -23,9 +23,12 @@ test("homepage sections reveal once in view and honor reduced-motion preferences
   assert.match(reveal, /initial=\{prefersReducedMotion \? false/);
   assert.match(reveal, /whileInView=\{prefersReducedMotion \? undefined/);
   assert.match(reveal, /viewport=\{\{ once: true/);
+  assert.match(homepage, /<MotionReveal delay=\{0\.04\}>[\s\S]*?<SpecialOffers/);
   assert.match(homepage, /<MotionReveal>[\s\S]*?<CategoryDiscovery/);
   assert.match(homepage, /<MotionReveal delay=\{0\.04\}>[\s\S]*?<FeaturedCollection/);
-  assert.match(homepage, /<MotionReveal delay=\{0\.04\}>[\s\S]*?<SpecialOffers/);
+  assert.match(homepage, /<MotionReveal>[\s\S]*?<BestSellingNotice/);
+  assert.match(homepage, /<MotionReveal delay=\{0\.04\}>[\s\S]*?<FreshCollection/);
+  assert.match(homepage, /<MotionReveal>[\s\S]*?<PromotionBanner/);
   assert.match(homepage, /<MotionReveal>[\s\S]*?<WhyGreenBasket/);
   assert.match(homepage, /<MotionReveal delay=\{0\.04\}>[\s\S]*?<MarketplaceStory/);
 });

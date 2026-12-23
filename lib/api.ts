@@ -66,11 +66,19 @@ import type {
   AdminTransactionListData,
   AdminTransactionListQuery,
 } from "@/lib/admin-transaction-types";
+import type {
+  AdminContactMessageListData,
+  AdminContactMessageListQuery,
+} from "@/lib/admin-contact-types";
 import type { StoreManagerDashboardStats } from "@/lib/store-manager-dashboard-types";
 import type {
   AssistantRequest,
   AssistantResponseData,
 } from "@/lib/assistant-types";
+import type {
+  ContactMessageData,
+  ContactMessagePayload,
+} from "@/lib/contact-types";
 
 const DEFAULT_API_URL = "http://localhost:5000";
 
@@ -450,6 +458,19 @@ export const adminApi = {
       { signal }
     );
   },
+  getContactMessages: (
+    query: AdminContactMessageListQuery = {},
+    signal?: AbortSignal
+  ) => {
+    const params = new URLSearchParams();
+    if (query.page !== undefined) params.set("page", String(query.page));
+    if (query.limit !== undefined) params.set("limit", String(query.limit));
+    const queryString = params.toString();
+    return request<AdminContactMessageListData>(
+      `/api/admin/contact-messages${queryString ? `?${queryString}` : ""}`,
+      { signal }
+    );
+  },
   getManagers: (query: AdminManagerListQuery = {}, signal?: AbortSignal) =>
     request<AdminManagerListData>(buildAdminManagerListPath(query), { signal }),
   getManagersAcrossPages: getAdminManagersAcrossPages,
@@ -690,4 +711,13 @@ export const cartApi = {
     ),
   clear: (signal?: AbortSignal) =>
     request<CartData>("/api/cart", { method: "DELETE", signal }),
+};
+
+export const contactApi = {
+  submit: (payload: ContactMessagePayload, signal?: AbortSignal) =>
+    request<ContactMessageData>("/api/contact", {
+      method: "POST",
+      body: JSON.stringify(payload),
+      signal,
+    }),
 };

@@ -5,6 +5,7 @@ import { motion, useReducedMotion } from "motion/react";
 import { ArrowUpRight, Check, Tag } from "lucide-react";
 import type { Product } from "@/lib/product-types";
 import type { Store } from "@/lib/store-types";
+import { QuickAddToCartButton } from "@/components/storefront/QuickAddToCartButton";
 import {
   formatCategory,
   formatProductPrice,
@@ -121,6 +122,7 @@ export function ProductCard({
             Details <ArrowUpRight aria-hidden="true" className="size-3.5" />
           </Link>
         </div>
+        <QuickAddToCartButton product={product} className="mt-3" />
       </div>
     </motion.article>
   );

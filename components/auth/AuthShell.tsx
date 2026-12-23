@@ -1,12 +1,12 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import {
-  ShoppingBasket,
   Leaf,
   ShieldCheck,
   ShoppingBag,
   Truck,
 } from "lucide-react";
+import { BrandLogo } from "@/components/brand/BrandLogo";
 import { Badge } from "@/components/ui/badge";
 
 const highlights = [
@@ -45,9 +45,7 @@ export function AuthShell({ children }: { children: ReactNode }) {
         />
 
         <Link href="/" className="relative flex w-fit items-center gap-3 rounded-lg">
-          <span className="flex size-10 items-center justify-center rounded-xl bg-white/10 ring-1 ring-white/20">
-            <ShoppingBasket className="size-5 text-emerald-200" aria-hidden="true" />
-          </span>
+          <BrandLogo size={48} className="rounded-full bg-[#f5f3eb] p-1" />
           <span className="font-heading text-xl font-semibold tracking-tight">
             Green<span className="text-emerald-300">Basket</span>
           </span>
@@ -95,9 +93,7 @@ export function AuthShell({ children }: { children: ReactNode }) {
       <section className="flex flex-1 flex-col bg-background">
         <div className="flex items-center justify-between px-6 py-6 sm:px-10 lg:justify-end">
           <Link href="/" className="flex items-center gap-2 lg:hidden">
-            <span className="flex size-8 items-center justify-center rounded-lg bg-emerald-600 text-white">
-              <ShoppingBasket className="size-4" aria-hidden="true" />
-            </span>
+            <BrandLogo size={36} className="rounded-full bg-[#f5f3eb] p-1" />
             <span className="font-heading text-base font-semibold tracking-tight">
               Green<span className="text-emerald-600">Basket</span>
             </span>

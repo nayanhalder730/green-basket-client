@@ -13,6 +13,7 @@ import { HeroCarousel } from "@/components/storefront/HeroCarousel";
 import { MotionButtonFeedback, MotionReveal } from "@/components/storefront/MotionReveal";
 import { ProductCard } from "@/components/storefront/ProductCard";
 import { ProductImage } from "@/components/storefront/ProductImage";
+import { QuickAddToCartButton } from "@/components/storefront/QuickAddToCartButton";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { productApi, storeApi } from "@/lib/api";
 import {
@@ -27,10 +28,12 @@ import {
   buildCategoryHref,
   type DiscountedProduct,
   getDiscountPercentage,
-  getHomepageCategories,
+  getHomepageCategoryPreviews,
+  selectFreshCollectionProducts,
   selectDiscountedProducts,
   selectFeaturedProducts,
   selectHeroProductImages,
+  type HomepageCategoryPreview,
 } from "@/lib/homepage-utils";
 
 type CatalogState =
@@ -120,7 +123,8 @@ export function HomePageExperience() {
     catalogState.status === "ready" ? catalogState.data.products : [];
   const featuredProducts = selectFeaturedProducts(products, 4);
   const offerProducts = selectDiscountedProducts(products, 3);
-  const categories = getHomepageCategories(products).slice(0, 6);
+  const categories = getHomepageCategoryPreviews(products, 6);
+  const freshProducts = selectFreshCollectionProducts(products, 4);
   const heroImages = selectHeroProductImages(products, 3);
   const storesById = useMemo(
     () =>
@@ -162,6 +166,17 @@ export function HomePageExperience() {
         </div>
       ) : null}
 
+      <MotionReveal delay={0.04}>
+        <SpecialOffers
+          catalogState={catalogState}
+          products={offerProducts}
+          storesById={storesById}
+          storesUnavailable={storeState.status === "error"}
+          catalogueIsComplete={catalogueIsComplete}
+          onRetry={retryCatalog}
+        />
+      </MotionReveal>
+
       <MotionReveal>
         <CategoryDiscovery
           status={catalogState.status}
@@ -180,15 +195,23 @@ export function HomePageExperience() {
         />
       </MotionReveal>
 
+      <MotionReveal>
+        <BestSellingNotice />
+      </MotionReveal>
+
       <MotionReveal delay={0.04}>
-        <SpecialOffers
+        <FreshCollection
           catalogState={catalogState}
-          products={offerProducts}
+          products={freshProducts}
           storesById={storesById}
           storesUnavailable={storeState.status === "error"}
-          catalogueIsComplete={catalogueIsComplete}
           onRetry={retryCatalog}
+          catalogueIsComplete={catalogueIsComplete}
         />
+      </MotionReveal>
+
+      <MotionReveal>
+        <PromotionBanner product={heroImages[0]} />
       </MotionReveal>
 
       <MotionReveal>
@@ -207,7 +230,7 @@ function CategoryDiscovery({
   onRetry,
 }: {
   status: CatalogState["status"];
-  categories: string[];
+  categories: HomepageCategoryPreview[];
   onRetry: () => void;
 }) {
   return (
@@ -254,22 +277,23 @@ function CategoryDiscovery({
       ) : categories.length > 0 ? (
         <>
           <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-            {categories.map((category, index) => (
+            {categories.map(({ category, image }, index) => (
               <Link
                 href={buildCategoryHref(category)}
                 key={category}
-                className={`group flex min-h-[4.25rem] items-center justify-between gap-2 border-b px-3 py-4 transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#47724f] sm:px-4 ${
+                className={`group relative isolate flex min-h-36 items-end justify-between gap-2 overflow-hidden border-b px-3 py-4 transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#47724f] sm:min-h-40 sm:px-4 ${
                   index % 2 === 0
                     ? "border-[#cbd5c7] bg-[#ecefe6] hover:bg-[#e1e8dc]"
                     : "border-[#d6d8cb] bg-[#f0eee4] hover:bg-[#e8e6d9]"
                 }`}
               >
-                <span className="min-w-0 truncate font-serif text-base text-[#2e4935] sm:text-lg">
+                {image ? <ProductImage src={image} alt="" className="absolute inset-0 z-0 size-full opacity-45 transition-transform duration-300 group-hover:scale-105 motion-reduce:transition-none" /> : null}
+                <span className="relative z-10 min-w-0 truncate bg-[#f5f3eb]/90 px-2 py-1 font-serif text-base text-[#2e4935] sm:text-lg">
                   {formatCategory(category)}
                 </span>
                 <ArrowRight
                   aria-hidden="true"
-                  className="size-4 shrink-0 text-[#789074] transition-transform group-hover:translate-x-1 motion-reduce:transition-none"
+                  className="relative z-10 size-4 shrink-0 bg-[#f5f3eb]/90 text-[#789074] transition-transform group-hover:translate-x-1 motion-reduce:transition-none"
                 />
               </Link>
             ))}
@@ -410,12 +434,10 @@ function SpecialOffers({
             id="offers-title"
             className="font-serif text-3xl tracking-[-0.035em] text-[#1b3c2a] sm:text-4xl"
           >
-            Special offers
+            Flash sale &amp; today’s deals
           </h2>
         </div>
-        <p className="max-w-sm text-sm leading-6 text-[#68766a]">
-          Only products with a lower, valid store price appear here.
-        </p>
+        <ButtonLink href="/shop" variant="outline" className="min-h-11 rounded-sm border-[#c3cfbf] bg-transparent text-[#284a34]">View all deals <ArrowRight aria-hidden="true" /></ButtonLink>
       </div>
 
       {catalogState.status === "loading" ? (
@@ -560,12 +582,8 @@ function OfferFeature({
           ) : null}
         </div>
         <p className="mt-2 text-xs text-[#788676]">per {product.unit}</p>
-        <Link
-          href={`/products/${product.id}`}
-          className="mt-6 inline-flex w-fit items-center gap-2 text-sm font-semibold text-[#31573d] underline-offset-4 hover:underline"
-        >
-          View product <ArrowRight aria-hidden="true" className="size-4" />
-        </Link>
+        <p className="mt-2 text-xs text-[#68766a]">{product.stock > 0 ? `${product.stock} available` : "Out of stock"}</p>
+        <QuickAddToCartButton product={product} className="mt-4 w-fit" />
       </div>
     </article>
   );
@@ -629,8 +647,61 @@ function OfferRow({
           ) : null}
         </div>
         <p className="mt-1 text-[0.68rem] text-[#788676]">per {product.unit}</p>
+        <p className="mt-1 text-[0.68rem] text-[#68766a]">{product.stock > 0 ? `${product.stock} available` : "Out of stock"}</p>
+        <QuickAddToCartButton product={product} className="mt-3 w-fit" />
       </div>
     </article>
+  );
+}
+
+function BestSellingNotice() {
+  return (
+    <section aria-labelledby="best-selling-title" className="border-y border-[#d9dfd4] bg-[#f0eee4]">
+      <div className="mx-auto flex max-w-[1440px] flex-col gap-5 px-5 py-12 sm:px-8 md:flex-row md:items-center md:justify-between lg:px-12">
+        <div>
+          <p className="mb-2 text-[0.66rem] font-semibold tracking-[0.18em] text-[#718460] uppercase">Chosen with confidence</p>
+          <h2 id="best-selling-title" className="font-serif text-3xl tracking-[-0.035em] text-[#1b3c2a]">Best selling products</h2>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-[#68766a]">Sales rankings are not available in the current catalogue data, so we can’t reliably identify best sellers yet. Browse the live products and compare current store listings.</p>
+        </div>
+        <ButtonLink href="/shop" className="w-fit rounded-sm bg-[#1d4934] text-white hover:bg-[#153a29]">View all products <ArrowRight aria-hidden="true" /></ButtonLink>
+      </div>
+    </section>
+  );
+}
+
+function FreshCollection({ catalogState, products, storesById, storesUnavailable, onRetry, catalogueIsComplete }: {
+  catalogState: CatalogState;
+  products: Product[];
+  storesById: ReadonlyMap<string, Store>;
+  storesUnavailable: boolean;
+  onRetry: () => void;
+  catalogueIsComplete: boolean;
+}) {
+  return (
+    <section aria-labelledby="fresh-title" className="mx-auto max-w-[1440px] px-5 py-16 sm:px-8 sm:py-20 lg:px-12">
+      <div className="mb-7 flex flex-wrap items-end justify-between gap-4 border-b border-[#d9dfd4] pb-5">
+        <div><p className="mb-2 text-[0.66rem] font-semibold tracking-[0.18em] text-[#718460] uppercase">From the live catalogue</p><h2 id="fresh-title" className="font-serif text-3xl tracking-[-0.035em] text-[#1b3c2a] sm:text-4xl">Fresh &amp; organic collection</h2></div>
+        <Link href="/shop" className="inline-flex items-center gap-2 text-sm font-semibold text-[#31573d] underline-offset-4 hover:underline">Shop collection <ArrowRight aria-hidden="true" className="size-4" /></Link>
+      </div>
+      <p className="mb-5 text-xs leading-5 text-[#788676]">Products are selected by their existing category, brand, or description text. This does not verify an organic certification.</p>
+      {catalogState.status === "loading" ? <ProductCardsSkeleton /> : catalogState.status === "error" ? <CatalogFailure message={catalogState.message} onRetry={onRetry} /> : products.length ? <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 sm:gap-x-6 lg:grid-cols-4 lg:gap-x-7">{products.map((product, index) => <ProductCard key={product.id} product={product} store={product.storeId ? storesById.get(product.storeId) : undefined} storeUnavailable={storesUnavailable} animateOnView entranceDelay={index * 0.07} />)}</div> : <p className="border-y border-[#d9dfd4] py-8 text-sm leading-6 text-[#68766a]">{catalogueIsComplete ? "No products currently match the fresh and healthy terms in their catalogue details." : "No matching products were found in the catalogue selection currently loaded."} <Link href="/shop" className="font-semibold text-[#31573d] underline underline-offset-2">Browse all products</Link></p>}
+    </section>
+  );
+}
+
+function PromotionBanner({ product }: { product?: { src: string; product: Product } }) {
+  return (
+    <section aria-labelledby="promotion-title" className="bg-[#e8ebdf]">
+      <div className="mx-auto grid max-w-[1440px] overflow-hidden md:grid-cols-[1fr_0.85fr]">
+        <div className="flex flex-col items-start justify-center px-5 py-12 sm:px-8 sm:py-16 lg:px-12">
+          <p className="mb-3 text-[0.66rem] font-semibold tracking-[0.18em] text-[#718460] uppercase">A simpler way to shop local stores</p>
+          <h2 id="promotion-title" className="max-w-xl font-serif text-4xl leading-[1.05] tracking-[-0.04em] text-[#1b3c2a] sm:text-5xl">Good food for the everyday table.</h2>
+          <p className="mt-4 max-w-lg text-sm leading-7 text-[#68766a]">Explore current grocery listings, compare store prices, and build your basket in one place.</p>
+          <ButtonLink href="/shop" className="mt-6 rounded-sm bg-[#1d4934] text-white hover:bg-[#153a29]">Explore the shop <ArrowRight aria-hidden="true" /></ButtonLink>
+        </div>
+        {product ? <Link href={`/products/${product.product.id}`} aria-label={`Explore ${product.product.name}`} className="group relative block min-h-64 overflow-hidden focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#47724f] md:min-h-80"><ProductImage src={product.src} alt={product.product.name} className="absolute inset-0 size-full" /></Link> : <div aria-hidden="true" className="min-h-48 bg-[#dce4d5] md:min-h-80" />}
+      </div>
+    </section>
   );
 }
 

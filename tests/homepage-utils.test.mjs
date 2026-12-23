@@ -5,9 +5,11 @@ import {
   buildCategoryHref,
   getDiscountPercentage,
   getHomepageCategories,
+  getHomepageCategoryPreviews,
   isDiscountedProduct,
   selectDiscountedProducts,
   selectFeaturedProducts,
+  selectFreshCollectionProducts,
   selectHeroProductImages,
 } from "../lib/homepage-utils.ts";
 
@@ -81,6 +83,33 @@ test("homepage categories and links come only from catalog values", () => {
   );
   assert.deepEqual(getHomepageCategories([]), []);
   assert.equal(buildCategoryHref(" "), "/shop");
+});
+
+test("category previews use real category product imagery and preserve missing images", () => {
+  const previews = getHomepageCategoryPreviews([
+    product({ category: "fruit", images: ["https://images.test/apple.jpg"] }),
+    product({ category: "vegetables", images: [] }),
+    product({ category: "fruit", images: ["https://images.test/pear.jpg"] }),
+  ]);
+
+  assert.deepEqual(previews, [
+    { category: "fruit", image: "https://images.test/apple.jpg" },
+    { category: "vegetables", image: null },
+  ]);
+  assert.deepEqual(getHomepageCategoryPreviews([], 6), []);
+});
+
+test("fresh collection only selects products whose live text supports the grouping", () => {
+  const products = [
+    product({ id: "produce", category: "fresh vegetables" }),
+    product({ id: "organic", brand: "Organic Valley" }),
+    product({ id: "misc", category: "household" }),
+  ];
+  assert.deepEqual(
+    selectFreshCollectionProducts(products).map(({ id }) => id),
+    ["produce", "organic"]
+  );
+  assert.deepEqual(selectFreshCollectionProducts(products, 1).map(({ id }) => id), ["produce"]);
 });
 
 test("hero image selection avoids missing and duplicate product imagery", () => {

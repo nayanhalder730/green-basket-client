@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useTransition } from "react";
-import { ArrowRight, LoaderCircle, Sprout } from "lucide-react";
+import { ArrowRight, LoaderCircle } from "lucide-react";
+import { BrandLogo } from "@/components/brand/BrandLogo";
 import { retryErrorBoundary } from "@/lib/error-boundary-utils";
 
 export default function Error({
@@ -35,9 +36,7 @@ export default function Error({
           aria-label="GreenBasket home"
           className="flex w-fit items-center gap-2.5 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#47724f]"
         >
-          <span className="flex size-10 items-center justify-center rounded-full bg-[#1d4934] text-[#f3ead4]">
-            <Sprout aria-hidden="true" className="size-5" />
-          </span>
+          <BrandLogo size={44} />
           <span className="font-serif text-xl font-semibold tracking-[-0.04em]">
             GreenBasket
           </span>

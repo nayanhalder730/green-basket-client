@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Sprout } from "lucide-react";
+import { BrandLogo } from "@/components/brand/BrandLogo";
 
 export function ProductImage({
   src,
@@ -43,10 +43,10 @@ export function ProductImage({
           aria-hidden={!alt}
           className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-[#e8e9df] text-[#61735e]"
         >
-          <span className="flex size-14 items-center justify-center rounded-full border border-[#c9d2c3] bg-[#f4f2e9]">
-            <Sprout aria-hidden="true" className="size-7" />
-          </span>
-          <span className="font-serif text-sm tracking-wide">GreenBasket</span>
+          <BrandLogo
+            size={56}
+            className="rounded-full border border-[#c9d2c3] bg-[#f4f2e9] p-1"
+          />
         </div>
       ) : (
         // Catalog image hosts are not verified for next/image remote configuration.

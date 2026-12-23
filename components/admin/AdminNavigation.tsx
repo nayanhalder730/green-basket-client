@@ -6,6 +6,7 @@ import {
   ClipboardList,
   CreditCard,
   LayoutDashboard,
+  Mail,
   Package,
   Store,
   UserRound,
@@ -42,6 +43,11 @@ const LINKS = [
     href: "/dashboard/admin/transactions",
     label: "Transactions",
     icon: CreditCard,
+  },
+  {
+    href: "/dashboard/admin/contact-messages",
+    label: "Contact Messages",
+    icon: Mail,
   },
   {
     href: "/dashboard/admin/profile",

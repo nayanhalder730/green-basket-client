@@ -1,15 +1,17 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useState } from "react";
 import {
   ArrowRight,
+  CircleUserRound,
   Menu,
   ShoppingBasket,
-  Sprout,
   X,
 } from "lucide-react";
 import { useAuth } from "@/components/providers/AuthProvider";
+import { BrandLogo } from "@/components/brand/BrandLogo";
 import { useCart } from "@/components/storefront/CartProvider";
 import { Button } from "@/components/ui/button";
 import {
@@ -28,58 +30,84 @@ import { canProceedToCheckout } from "@/lib/cart-utils";
 export function StorefrontHeader() {
   const { status, user } = useAuth();
   const { cart, status: cartStatus, error: cartError, refresh } = useCart();
+  const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
   const itemCount =
     status === "authenticated" && user?.role === "customer"
       ? cart?.itemCount ?? 0
       : 0;
 
+  function navLinkClass(active: boolean) {
+    return `relative inline-flex min-h-11 items-center px-1 text-sm transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#47724f] ${
+      active
+        ? "font-semibold text-[#173d2c] after:absolute after:inset-x-1 after:bottom-0 after:h-0.5 after:rounded-full after:bg-[#47724f]"
+        : "text-[#58685c] hover:text-[#173d2c]"
+    }`;
+  }
+
   const navLinks = (
     <>
       <Link
         href="/"
         onClick={() => setMobileOpen(false)}
-        className="text-sm text-[#42574a] transition-colors hover:text-[#173d2c]"
+        className={navLinkClass(pathname === "/")}
+        aria-current={pathname === "/" ? "page" : undefined}
       >
         Home
       </Link>
       <Link
         href="/shop"
         onClick={() => setMobileOpen(false)}
-        className="text-sm font-semibold text-[#173d2c]"
-        aria-current="page"
+        className={navLinkClass(pathname === "/shop" || pathname.startsWith("/products/"))}
+        aria-current={pathname === "/shop" || pathname.startsWith("/products/") ? "page" : undefined}
       >
         Shop
+      </Link>
+      <Link
+        href="/about"
+        onClick={() => setMobileOpen(false)}
+        className={navLinkClass(pathname === "/about")}
+        aria-current={pathname === "/about" ? "page" : undefined}
+      >
+        About Us
+      </Link>
+      <Link
+        href="/contact"
+        onClick={() => setMobileOpen(false)}
+        className={navLinkClass(pathname === "/contact")}
+        aria-current={pathname === "/contact" ? "page" : undefined}
+      >
+        Contact Us
       </Link>
     </>
   );
 
   return (
-    <header className="relative z-20 border-b border-[#d9dfd4] bg-[#faf9f4] text-[#183b2b]">
-      <div className="mx-auto flex min-h-[76px] max-w-[1440px] items-center justify-between gap-5 px-5 sm:px-8 lg:px-12">
+    <header className="sticky top-0 z-40 border-b border-[#e3e9df] bg-white text-[#183b2b] shadow-[0_4px_18px_-16px_rgba(24,59,43,0.42)]">
+      <div className="mx-auto grid min-h-[72px] max-w-[1440px] grid-cols-[1fr_auto] items-center gap-3 px-4 sm:px-7 lg:grid-cols-[1fr_auto_1fr] lg:px-12">
         <Link
           href="/"
+          onClick={() => setMobileOpen(false)}
           className="flex min-w-0 items-center gap-2.5 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#47724f]"
           aria-label="GreenBasket home"
         >
-          <span className="flex size-10 items-center justify-center rounded-full bg-[#1d4934] text-[#f3ead4]">
-            <Sprout aria-hidden="true" className="size-5" />
-          </span>
-          <span className="font-serif text-[1.4rem] font-semibold tracking-[-0.04em]">
+          <BrandLogo size={48} priority />
+          <span className="font-serif text-[1.28rem] font-semibold tracking-[-0.045em] sm:text-[1.45rem]">
             GreenBasket
           </span>
         </Link>
 
-        <nav aria-label="Main navigation" className="hidden items-center gap-9 md:flex">
+        <nav aria-label="Main navigation" className="hidden items-center gap-9 lg:flex">
           {navLinks}
         </nav>
 
-        <div className="hidden items-center gap-3 md:flex">
+        <div className="hidden items-center justify-self-end gap-2 lg:flex">
           {status === "authenticated" && user ? (
             <Link
               href={getDashboardPath(user.role)}
-              className="max-w-40 truncate px-2 py-2 text-sm text-[#42574a] hover:text-[#173d2c]"
+              className="inline-flex min-h-10 max-w-48 items-center gap-2 rounded-full px-3 text-sm text-[#405649] transition-colors hover:bg-[#f1f5ef] hover:text-[#173d2c] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#47724f]"
             >
+              <CircleUserRound aria-hidden="true" className="size-[18px] shrink-0 text-[#62806a]" />
               {user.name}
             </Link>
           ) : status === "loading" ? (
@@ -90,13 +118,13 @@ export function StorefrontHeader() {
             <>
               <Link
                 href="/login"
-                className="px-2 py-2 text-sm font-medium text-[#42574a] hover:text-[#173d2c]"
+                className="inline-flex min-h-10 items-center rounded-full px-3 text-sm font-medium text-[#405649] transition-colors hover:bg-[#f1f5ef] hover:text-[#173d2c] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#47724f]"
               >
                 Sign in
               </Link>
               <Link
                 href="/register"
-                className="px-2 py-2 text-sm font-medium text-[#42574a] hover:text-[#173d2c]"
+                className="inline-flex min-h-10 items-center rounded-full bg-[#1d4934] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#153a29] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#47724f]"
               >
                 Create account
               </Link>
@@ -111,7 +139,7 @@ export function StorefrontHeader() {
           />
         </div>
 
-        <div className="flex items-center gap-2 md:hidden">
+        <div className="flex items-center gap-2 lg:hidden">
           <CartSheet
             itemCount={itemCount}
             cart={cart}
@@ -127,7 +155,7 @@ export function StorefrontHeader() {
             aria-expanded={mobileOpen}
             aria-controls="storefront-mobile-navigation"
             onClick={() => setMobileOpen((open) => !open)}
-            className="size-10 border-[#d9dfd4] bg-transparent text-[#173d2c]"
+            className="size-10 border-[#d9dfd4] bg-white text-[#173d2c] transition-colors hover:bg-[#f1f5ef]"
           >
             {mobileOpen ? (
               <X aria-hidden="true" className="size-5" />
@@ -142,7 +170,7 @@ export function StorefrontHeader() {
         <nav
           id="storefront-mobile-navigation"
           aria-label="Mobile navigation"
-          className="grid gap-1 border-t border-[#e5e7df] bg-[#faf9f4] px-5 py-4 md:hidden"
+          className="grid gap-1 border-t border-[#e5e7df] bg-white px-5 py-4 lg:hidden"
         >
           <div className="grid gap-4 py-2">{navLinks}</div>
           {status === "authenticated" && user ? (

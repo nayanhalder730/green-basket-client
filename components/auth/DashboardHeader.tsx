@@ -5,9 +5,10 @@ import type { ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { usePathname } from "next/navigation";
-import { LoaderCircle, LogOut, Menu, ShoppingBasket, TriangleAlert } from "lucide-react";
+import { LoaderCircle, LogOut, Menu, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/components/providers/AuthProvider";
+import { BrandLogo } from "@/components/brand/BrandLogo";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -89,9 +90,7 @@ export function DashboardHeader({ mobileNavigation }: { mobileNavigation: ReactN
             className="flex items-center gap-2.5 rounded-lg"
             aria-label="GreenBasket dashboard"
           >
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white">
-              <ShoppingBasket className="size-4" aria-hidden="true" />
-            </span>
+            <BrandLogo size={40} className="rounded-full bg-[#f5f3eb] p-1" />
             <span className="font-heading text-lg font-semibold tracking-tight">
               Green<span className="text-emerald-600 dark:text-emerald-400">Basket</span>
             </span>

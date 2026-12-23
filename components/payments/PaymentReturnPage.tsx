@@ -11,9 +11,9 @@ import {
   LoaderCircle,
   RotateCcw,
   ShieldCheck,
-  ShoppingBasket,
   TriangleAlert,
 } from "lucide-react";
+import { BrandLogo } from "@/components/brand/BrandLogo";
 import { SessionRecovery } from "@/components/auth/SessionRecovery";
 import { toast } from "sonner";
 import { InvoiceDownloadButton } from "@/components/payments/InvoiceDownloadButton";
@@ -68,9 +68,7 @@ function PaymentReturnShell({ children }: { children: ReactNode }) {
           href="/"
           className="mx-auto mb-6 flex w-fit items-center gap-2 rounded-lg text-emerald-950 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-600 dark:text-emerald-100"
         >
-          <span className="flex size-9 items-center justify-center rounded-xl bg-emerald-600 text-white">
-            <ShoppingBasket className="size-5" aria-hidden="true" />
-          </span>
+          <BrandLogo size={44} className="rounded-full bg-[#f5f3eb] p-1" />
           <span className="font-heading text-lg font-semibold tracking-tight">
             GreenBasket
           </span>
