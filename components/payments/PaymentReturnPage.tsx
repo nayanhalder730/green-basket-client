@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import {
   ArrowLeft,
@@ -15,6 +15,7 @@ import {
   TriangleAlert,
 } from "lucide-react";
 import { SessionRecovery } from "@/components/auth/SessionRecovery";
+import { toast } from "sonner";
 import { InvoiceDownloadButton } from "@/components/payments/InvoiceDownloadButton";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { Badge } from "@/components/ui/badge";
@@ -279,6 +280,7 @@ export function PaymentReturnPage({ kind }: { kind: ReturnKind }) {
   const requestKey = `${kind}:${identifier ?? ""}`;
   const [pageState, setPageState] = useState<PageState>({ kind: "loading" });
   const [retryCount, setRetryCount] = useState(0);
+  const redirectedOrderId = useRef<string | null>(null);
   const isCustomer =
     authStatus === "authenticated" && user?.role === "customer";
 
@@ -332,6 +334,23 @@ export function PaymentReturnPage({ kind }: { kind: ReturnKind }) {
     void loadPaymentResult();
     return () => controller.abort();
   }, [identifier, isCustomer, kind, requestKey, retryCount]);
+
+  useEffect(() => {
+    if (
+      kind !== "success" ||
+      pageState.kind !== "result" ||
+      pageState.requestKey !== requestKey
+    ) return;
+
+    if (
+      pageState.result.paymentStatus !== "paid" ||
+      redirectedOrderId.current === pageState.result.orderId
+    ) return;
+
+    redirectedOrderId.current = pageState.result.orderId;
+    toast.success("Payment confirmed. Opening the shop.");
+    router.replace("/shop");
+  }, [kind, pageState, requestKey, router]);
 
   useEffect(() => {
     if (

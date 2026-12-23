@@ -50,6 +50,14 @@ export function isValidOrderId(value: string): boolean {
   return /^[0-9a-fA-F]{24}$/.test(value);
 }
 
+export function getConfirmedProductPath(result: PaymentResult): string | null {
+  if (result.paymentStatus !== "paid") return null;
+  const productId = result.order.items[0]?.productId;
+  return productId && isValidOrderId(productId)
+    ? `/products/${encodeURIComponent(productId)}`
+    : null;
+}
+
 export function getPaymentErrorMessage(error: unknown): string {
   if (
     error instanceof Error &&

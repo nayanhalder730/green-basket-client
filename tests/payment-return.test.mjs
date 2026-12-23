@@ -194,7 +194,7 @@ test("polling aborts during a wait and does not issue another request", async ()
   assert.equal(calls, 1);
 });
 
-test("payment return screen requires persisted paid status for invoice and exposes safe retry links", async () => {
+test("only backend-confirmed paid success redirects to the shop and preserves pending retry", async () => {
   const source = await readFile(
     new URL("../components/payments/PaymentReturnPage.tsx", import.meta.url),
     "utf8"
@@ -204,4 +204,8 @@ test("payment return screen requires persisted paid status for invoice and expos
   assert.match(source, /retry_payment=1/);
   assert.match(source, /result\.order\.transactionId/);
   assert.match(source, /result\.order\.deliveryInfo/);
+  assert.match(source, /pageState\.result\.paymentStatus !== "paid"/);
+  assert.match(source, /toast\.success\("Payment confirmed\. Opening the shop\."\)/);
+  assert.match(source, /router\.replace\("\/shop"\)/);
+  assert.doesNotMatch(source, /router\.replace\([^\n]*\/products\//);
 });
