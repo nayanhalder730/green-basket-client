@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Plus, RefreshCw, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
@@ -203,7 +204,15 @@ export function ImageUploader({
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {snapshot.images.map((image, index) => (
             <div key={image.id} className="relative aspect-[4/3] overflow-hidden rounded-lg border bg-[#fbfaf5]">
-              <img src={image.preview} alt="" className="h-full w-full object-cover" loading="lazy" aria-hidden="true" />
+              <Image
+                src={image.preview}
+                alt=""
+                fill
+                sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
+                unoptimized
+                className="object-cover"
+                aria-hidden="true"
+              />
               <span className={`absolute bottom-1 left-1 px-2 py-0.5 text-[0.62rem] font-semibold uppercase ${image.state === "uploaded" ? "bg-[#244b36]/90 text-white" : image.state === "failed" ? "bg-[#8f4437]/90 text-white" : "bg-[#faf9f4]/95 text-[#244b36]"}`}>
                 {image.state === "selected" ? "Selected" : image.state === "queued" ? "Queued" : image.state === "uploading" ? "Uploading" : image.state === "failed" ? "Upload failed" : "Uploaded"}
               </span>

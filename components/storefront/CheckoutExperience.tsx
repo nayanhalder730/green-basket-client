@@ -403,7 +403,7 @@ export function CheckoutExperience() {
   const buyNowMode = Boolean(buyNowProductId && /^[0-9a-fA-F]{24}$/.test(buyNowProductId) && Number.isSafeInteger(buyNowQuantity) && buyNowQuantity > 0);
   const retryPaymentMode = searchParams.has("retry_payment");
   const [buyNowProduct, setBuyNowProduct] = useState<Product | null>(null);
-  const [quoteState, setQuoteState] = useState<{ key: string; quote: CheckoutQuote | null; loading: boolean; error: string | null }>({ key: "", quote: null, loading: false, error: null });
+  const [quoteState, setQuoteState] = useState<{ key: string; quote: CheckoutQuote | null; error: string | null }>({ key: "", quote: null, error: null });
   const [orderRetryCount, setOrderRetryCount] = useState(0);
   const orderRequestKey = `${orderId ?? ""}:${orderRetryCount}`;
   const [orderRequest, setOrderRequest] = useState<OrderRequestState | null>(
@@ -428,8 +428,10 @@ export function CheckoutExperience() {
   const [refreshError, setRefreshError] = useState<string | null>(null);
   const [isRefreshingOrder, setIsRefreshingOrder] = useState(false);
   const [isResuming, setIsResuming] = useState(false);
-  const [paymentMethod, setPaymentMethod] =
-    useState<OrderPaymentMethod>(buyNowMode || retryPaymentMode ? "stripe" : "cod");
+  const [selectedPaymentMethod, setSelectedPaymentMethod] =
+    useState<OrderPaymentMethod>("cod");
+  const paymentMethod: OrderPaymentMethod =
+    buyNowMode || retryPaymentMode ? "stripe" : selectedPaymentMethod;
   const [deliveryInfo, setDeliveryInfo] = useState<DeliveryInfo>({
     name: "",
     phone: "",
@@ -446,24 +448,19 @@ export function CheckoutExperience() {
   const cartHasItems = Boolean(cart?.items.length);
 
   useEffect(() => {
-    if (buyNowMode || retryPaymentMode) setPaymentMethod("stripe");
-  }, [buyNowMode, retryPaymentMode]);
-
-  useEffect(() => {
     if (!buyNowMode && !cartHasItems) return;
     const controller = new AbortController();
-    setQuoteState({ key: quoteKey, quote: null, loading: true, error: null });
     const payload = buyNowMode && buyNowProductId
       ? { productId: buyNowProductId, quantity: buyNowQuantity }
       : undefined;
     void orderApi.getCheckoutQuote(payload)
-      .then(({ quote }) => { if (!controller.signal.aborted) setQuoteState({ key: quoteKey, quote, loading: false, error: null }); })
-      .catch((error: unknown) => { if (!controller.signal.aborted) setQuoteState({ key: quoteKey, quote: null, loading: false, error: getErrorMessage(error) }); });
+      .then(({ quote }) => { if (!controller.signal.aborted) setQuoteState({ key: quoteKey, quote, error: null }); })
+      .catch((error: unknown) => { if (!controller.signal.aborted) setQuoteState({ key: quoteKey, quote: null, error: getErrorMessage(error) }); });
     return () => controller.abort();
   }, [buyNowMode, buyNowProductId, buyNowQuantity, quoteKey, cartHasItems]);
 
   const visibleQuote = quoteState.key === quoteKey ? quoteState.quote : null;
-  const quoteLoading = quoteState.key === quoteKey && quoteState.loading;
+  const quoteLoading = (buyNowMode || cartHasItems) && quoteState.key !== quoteKey;
   const quoteError = quoteState.key === quoteKey ? quoteState.error : null;
 
   useEffect(() => {
@@ -1124,7 +1121,7 @@ export function CheckoutExperience() {
                     name="paymentMethod"
                     value="cod"
                     checked={paymentMethod === "cod"}
-                    onChange={() => setPaymentMethod("cod")}
+                    onChange={() => setSelectedPaymentMethod("cod")}
                     className="mt-1 size-4 accent-[#1d4934]"
                   />
                   <span>
@@ -1149,7 +1146,7 @@ export function CheckoutExperience() {
                     name="paymentMethod"
                     value="stripe"
                     checked={paymentMethod === "stripe"}
-                    onChange={() => setPaymentMethod("stripe")}
+                    onChange={() => setSelectedPaymentMethod("stripe")}
                     className="mt-1 size-4 accent-[#1d4934]"
                   />
                   <span>

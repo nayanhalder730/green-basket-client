@@ -3,7 +3,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { usePathname } from "next/navigation";
 import { LoaderCircle, LogOut, Menu, ShoppingBasket, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
@@ -35,7 +35,8 @@ function getInitials(name: string): string {
 export function DashboardHeader({ mobileNavigation }: { mobileNavigation: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
-  const [menuOpen, setMenuOpen] = useState(false);
+  const [menuState, setMenuState] = useState({ pathname, open: false });
+  const menuOpen = menuState.pathname === pathname && menuState.open;
   const { user, logout } = useAuth();
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState<string | null>(null);
@@ -63,8 +64,6 @@ export function DashboardHeader({ mobileNavigation }: { mobileNavigation: ReactN
 
   const dashboardPath = user ? getDashboardPath(user.role) : "/dashboard";
 
-  useEffect(() => setMenuOpen(false), [pathname]);
-
   function handleLogout() {
     void logoutController.logout();
   }
@@ -73,7 +72,10 @@ export function DashboardHeader({ mobileNavigation }: { mobileNavigation: ReactN
     <header className="sticky top-0 z-40 border-b border-[#e1e6dd] bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/90">
       <div className="flex w-full items-center justify-between gap-3 px-4 py-3 sm:px-6">
         <div className="flex min-w-0 items-center gap-3">
-          <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
+          <Sheet
+            open={menuOpen}
+            onOpenChange={(open) => setMenuState({ pathname, open })}
+          >
             <SheetTrigger render={<Button type="button" variant="outline" size="icon" className="lg:hidden" aria-label="Open dashboard navigation" />}>
               <Menu className="size-4" aria-hidden="true" />
             </SheetTrigger>
