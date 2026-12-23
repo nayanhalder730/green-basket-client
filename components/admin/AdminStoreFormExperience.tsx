@@ -11,6 +11,8 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { toast } from "sonner";
+import { ImageUploader } from "@/components/ui/ImageUploader";
+import { isImageUploadBlocked } from "@/lib/image-upload-controller";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -82,6 +84,10 @@ export function AdminStoreFormExperience({
   const [formValues, setFormValues] = useState<AdminStoreFormValues>(() =>
     getAdminStoreFormValues()
   );
+  const [logoUrls, setLogoUrls] = useState<string[]>([]);
+  const [bannerUrls, setBannerUrls] = useState<string[]>([]);
+  const [logoUploadPending, setLogoUploadPending] = useState(false);
+  const [bannerUploadPending, setBannerUploadPending] = useState(false);
   const [managerState, setManagerState] = useState<ManagerState>({
     kind: "loading",
   });
@@ -93,6 +99,7 @@ export function AdminStoreFormExperience({
     null
   );
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const uploadsPending = logoUploadPending || bannerUploadPending;
   const submitLock = useRef(false);
 
   useEffect(() => {
@@ -105,6 +112,8 @@ export function AdminStoreFormExperience({
         if (!controller.signal.aborted) {
           setStoreState({ key: requestKey, kind: "ready", store });
           setFormValues(getAdminStoreFormValues(store));
+          setLogoUrls(store.logo ? [store.logo] : []);
+          setBannerUrls(store.banner ? [store.banner] : []);
         }
       })
       .catch((error: unknown) => {
@@ -210,8 +219,17 @@ export function AdminStoreFormExperience({
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submitLock.current) return;
+    if (uploadsPending) {
+      setServerError("Please wait for image uploads to complete before saving.");
+      return;
+    }
 
-    const validation = validateAdminStoreForm(formValues, {
+    const effectiveFormValues: AdminStoreFormValues = {
+      ...formValues,
+      logo: logoUrls[0] ?? "",
+      banner: bannerUrls[0] ?? "",
+    };
+    const validation = validateAdminStoreForm(effectiveFormValues, {
       requireManager: mode === "create",
     });
     setErrors(validation.errors);
@@ -485,37 +503,45 @@ export function AdminStoreFormExperience({
 
             <Field
               id="admin-store-logo"
-              label="Logo URL"
-              hint="Optional. Use an HTTP or HTTPS image address."
+              label="Logo"
+              hint="Optional. Upload an image (2 MB, JPEG/PNG/WebP)."
               error={errors.logo}
             >
-              <Input
+              <ImageUploader
                 id="admin-store-logo"
-                type="url"
-                value={formValues.logo}
-                onChange={(event) => updateField("logo", event.target.value)}
-                aria-invalid={Boolean(errors.logo)}
-                aria-describedby={errors.logo ? "admin-store-logo-error" : undefined}
-                className="h-10 border-[#d9dfd4] bg-white"
+                label="Logo"
+                hint="Optional. Upload an image (2 MB, JPEG/PNG/WebP)."
+                value={logoUrls}
+                onChange={setLogoUrls}
+                onStatusChange={(status) =>
+                  setLogoUploadPending(isImageUploadBlocked(status))
+                }
+                maxFiles={1}
+                acceptMultiple={false}
+                disabled={isSubmitting}
+                error={errors.logo}
               />
             </Field>
 
             <Field
               id="admin-store-banner"
-              label="Banner URL"
-              hint="Optional. Use an HTTP or HTTPS image address."
+              label="Banner"
+              hint="Optional. Upload an image (2 MB, JPEG/PNG/WebP)."
               error={errors.banner}
             >
-              <Input
+              <ImageUploader
                 id="admin-store-banner"
-                type="url"
-                value={formValues.banner}
-                onChange={(event) => updateField("banner", event.target.value)}
-                aria-invalid={Boolean(errors.banner)}
-                aria-describedby={
-                  errors.banner ? "admin-store-banner-error" : undefined
+                label="Banner"
+                hint="Optional. Upload an image (2 MB, JPEG/PNG/WebP)."
+                value={bannerUrls}
+                onChange={setBannerUrls}
+                onStatusChange={(status) =>
+                  setBannerUploadPending(isImageUploadBlocked(status))
                 }
-                className="h-10 border-[#d9dfd4] bg-white"
+                maxFiles={1}
+                acceptMultiple={false}
+                disabled={isSubmitting}
+                error={errors.banner}
               />
             </Field>
           </div>

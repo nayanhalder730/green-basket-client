@@ -8,11 +8,13 @@ export function ProductImage({
   alt,
   className = "",
   priority = false,
+  fit = "cover",
 }: {
   src?: string | null;
   alt: string;
   className?: string;
   priority?: boolean;
+  fit?: "cover" | "contain";
 }) {
   let safeSrc: string | null = null;
   if (src) {
@@ -60,7 +62,7 @@ export function ProductImage({
             if (!safeSrc) return;
             setFailedImages((previous) => new Set(previous).add(safeSrc));
           }}
-          className="absolute inset-0 size-full object-cover transition-transform duration-500 group-hover:scale-[1.035]"
+          className={`absolute inset-0 size-full ${fit === "contain" ? "object-contain" : "object-cover"} transition-transform duration-500 group-hover:scale-[1.035]`}
         />
       )}
     </div>

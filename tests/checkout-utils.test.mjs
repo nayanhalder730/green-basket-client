@@ -204,7 +204,8 @@ test("Stripe redirects require a trusted hosted Checkout URL and usable session"
   assert.equal(isValidStripeCheckoutUrl("https://checkout.stripe.com.evil.test/c/pay/x"), false);
   assert.equal(isValidStripeCheckoutUrl("https://user@checkout.stripe.com/c/pay/x"), false);
   assert.equal(isValidStripeCheckoutUrl("https://checkout.stripe.com:444/c/pay/x"), false);
-  assert.equal(isValidStripeCheckoutUrl(`${validUrl}#fragment`), false);
+  const stripeUrlWithFragment = `${validUrl}#stripe-checkout-context`;
+  assert.equal(isValidStripeCheckoutUrl(stripeUrlWithFragment), true);
 
   const currentOrder = order();
   assert.equal(
@@ -241,6 +242,22 @@ test("Stripe redirects require a trusted hosted Checkout URL and usable session"
       },
     }).kind,
     "redirect"
+  );
+  assert.deepEqual(
+    getStripeCheckoutDecision({
+      order: currentOrder,
+      checkoutSession: {
+        id: "cs_test_Session123",
+        url: stripeUrlWithFragment,
+        currency: "usd",
+        expiresAt: null,
+      },
+    }),
+    {
+      kind: "redirect",
+      url: stripeUrlWithFragment,
+      sessionId: "cs_test_Session123",
+    }
   );
   assert.deepEqual(
     getStripeCheckoutDecision({

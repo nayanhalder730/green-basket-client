@@ -10,10 +10,31 @@ export type PaymentStatus =
 
 export type PaymentCallback = "success" | "cancel";
 
+export interface PaymentOrderDetails {
+  isDirectPurchase: boolean;
+  createdAt: string;
+  paymentMethod: "cod" | "stripe";
+  transactionId: string | null;
+  paidAt: string | null;
+  totalAmount: number;
+  currency?: string;
+  items: Array<{
+    productId: string;
+    name: string;
+    unit: string;
+    quantity: number;
+    effectiveUnitPrice: number;
+    lineSubtotal: number;
+  }>;
+  deliveryInfo: { name: string | null; phone: string | null; address: string | null };
+}
+
 export interface PaymentResult {
   callback: PaymentCallback;
   orderId: string;
   orderNumber: string;
   orderStatus: string;
   paymentStatus: PaymentStatus;
+  order: PaymentOrderDetails;
+  customer: { name: string | null; email: string | null };
 }

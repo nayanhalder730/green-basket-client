@@ -1,15 +1,17 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useState } from "react";
 import type { KeyboardEvent } from "react";
 import Link from "next/link";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
   ArrowLeft,
   ArrowRight,
   Pause,
   Play,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { ButtonLink } from "@/components/ui/button";
+import { MotionButtonFeedback } from "@/components/storefront/MotionReveal";
 import { ProductImage } from "@/components/storefront/ProductImage";
 import type { HeroProductImage } from "@/lib/homepage-utils";
 
@@ -51,16 +53,6 @@ const HERO_SLIDES = [
   },
 ] as const;
 
-function subscribeToReducedMotion(onChange: () => void) {
-  const mediaQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
-  mediaQuery.addEventListener("change", onChange);
-  return () => mediaQuery.removeEventListener("change", onChange);
-}
-
-function getReducedMotionSnapshot() {
-  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-}
-
 export function HeroCarousel({
   heroImages,
 }: {
@@ -69,11 +61,7 @@ export function HeroCarousel({
   const [activeIndex, setActiveIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
-  const prefersReducedMotion = useSyncExternalStore(
-    subscribeToReducedMotion,
-    getReducedMotionSnapshot,
-    () => false
-  );
+  const prefersReducedMotion = Boolean(useReducedMotion());
 
   useEffect(() => {
     if (isPaused || isHovered || prefersReducedMotion) return;
@@ -132,12 +120,17 @@ export function HeroCarousel({
               : "bg-[#efede2]"
         }`}
       >
-        <div
+        <AnimatePresence mode="wait">
+        <motion.div
           key={activeIndex}
           role="group"
           aria-roledescription="slide"
           aria-label={`Slide ${activeIndex + 1} of ${HERO_SLIDES.length}`}
-          className="grid min-h-[520px] animate-in grid-cols-1 fade-in slide-in-from-right-3 duration-500 motion-reduce:animate-none md:min-h-[580px] lg:grid-cols-2"
+          initial={prefersReducedMotion ? false : { opacity: 0, x: 16 }}
+          animate={{ opacity: 1, x: 0 }}
+          exit={prefersReducedMotion ? undefined : { opacity: 0, x: -16 }}
+          transition={{ duration: prefersReducedMotion ? 0 : 0.34, ease: [0.22, 1, 0.36, 1] }}
+          className="grid min-h-[520px] grid-cols-1 md:min-h-[580px] lg:grid-cols-2"
         >
           <div
             className={`relative flex flex-col justify-center px-7 py-12 sm:px-12 sm:py-16 lg:px-14 xl:px-20 ${
@@ -171,18 +164,20 @@ export function HeroCarousel({
               {slide.description}
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-4">
-              <Button
-                render={<Link href={slide.primaryHref} />}
-                size="lg"
-                className={`h-12 rounded-sm px-6 text-sm font-semibold ${
-                  isForest
-                    ? "bg-[#f3ead4] text-[#1d4934] hover:bg-white"
-                    : "bg-[#1d4934] text-white hover:bg-[#153a29]"
-                }`}
-              >
-                {slide.primaryLabel}
-                <ArrowRight aria-hidden="true" className="size-4" />
-              </Button>
+              <MotionButtonFeedback>
+                <ButtonLink
+                  href={slide.primaryHref}
+                  size="lg"
+                  className={`h-12 rounded-sm px-6 text-sm font-semibold ${
+                    isForest
+                      ? "bg-[#f3ead4] text-[#1d4934] hover:bg-white"
+                      : "bg-[#1d4934] text-white hover:bg-[#153a29]"
+                  }`}
+                >
+                  {slide.primaryLabel}
+                  <ArrowRight aria-hidden="true" className="size-4" />
+                </ButtonLink>
+              </MotionButtonFeedback>
               <Link
                 href={slide.secondaryHref}
                 className={`text-sm font-medium underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 ${
@@ -231,7 +226,8 @@ export function HeroCarousel({
               </p>
             ) : null}
           </div>
-        </div>
+        </motion.div>
+        </AnimatePresence>
 
         <div className="absolute inset-x-0 bottom-0 z-20 flex items-center justify-between gap-4 px-6 pb-5 sm:px-10 sm:pb-7 lg:px-14">
           <div

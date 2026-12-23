@@ -11,6 +11,8 @@ import {
   fetchAllPages,
   ORDER_STATS_PAGE_SIZE,
   PRODUCT_STATS_PAGE_SIZE,
+  storeProfileValuesFromStore,
+  validateStoreProfile,
   validateProductForm,
 } from "../lib/store-manager-utils.ts";
 
@@ -19,6 +21,16 @@ const read = (relative) => readFileSync(path.join(root, relative), "utf8");
 
 const PRODUCT_ID = "507f1f77bcf86cd799439011";
 const STORE_ID = "507f1f77bcf86cd799439012";
+
+const validStoreProfile = {
+  name: "Green Basket Market",
+  description: "Fresh groceries for the neighborhood every day.",
+  logo: "https://images.example.test/logo.png",
+  banner: "https://images.example.test/banner.png",
+  address: "12 Market Road, Dhaka",
+  phone: "+880 1712-345678",
+  email: "SHOP@GREENBASKET.TEST",
+};
 
 function successfulResponse(data) {
   return new Response(JSON.stringify({ success: true, data }), {
@@ -134,6 +146,147 @@ test("manager API preserves backend error details", async () => {
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+test("store profile update sends only editable fields through the authenticated PATCH API", async () => {
+  const originalFetch = globalThis.fetch;
+  const calls = [];
+  const returnedStore = {
+    id: STORE_ID,
+    ...validStoreProfile,
+    email: validStoreProfile.email.toLowerCase(),
+    slug: "green-basket-market",
+    managerId: "507f1f77bcf86cd799439013",
+    isActive: true,
+    createdAt: "2026-01-01T00:00:00.000Z",
+    updatedAt: "2026-01-02T00:00:00.000Z",
+  };
+  globalThis.fetch = async (url, options = {}) => {
+    calls.push({ url: String(url), options });
+    return successfulResponse({ store: returnedStore });
+  };
+
+  try {
+    const result = await storeApi.updateMyStore({
+      ...validStoreProfile,
+      email: validStoreProfile.email.toLowerCase(),
+    });
+    assert.deepEqual(result.store, returnedStore);
+    assert.equal(new URL(calls[0].url).pathname, "/api/stores/my-store");
+    assert.equal(calls[0].options.method, "PATCH");
+    assert.equal(calls[0].options.credentials, "include");
+    assert.equal(calls[0].options.cache, "no-store");
+    const body = JSON.parse(calls[0].options.body);
+    assert.deepEqual(Object.keys(body).sort(), [
+      "address",
+      "banner",
+      "description",
+      "email",
+      "logo",
+      "name",
+      "phone",
+    ]);
+    for (const forbidden of [
+      "slug",
+      "managerId",
+      "isActive",
+      "assignedStoreId",
+      "role",
+      "id",
+      "createdAt",
+      "updatedAt",
+    ]) {
+      assert.equal(Object.hasOwn(body, forbidden), false);
+    }
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("store profile form validates backend rules and returns normalized editable fields", () => {
+  const result = validateStoreProfile(validStoreProfile);
+  assert.deepEqual(result.errors, {});
+  assert.deepEqual(result.payload, {
+    name: "Green Basket Market",
+    description: "Fresh groceries for the neighborhood every day.",
+    logo: "https://images.example.test/logo.png",
+    banner: "https://images.example.test/banner.png",
+    address: "12 Market Road, Dhaka",
+    phone: "+880 1712-345678",
+    email: "shop@greenbasket.test",
+  });
+
+  const invalid = validateStoreProfile({
+    ...validStoreProfile,
+    name: "X",
+    description: "short",
+    logo: "javascript:alert(1)",
+    banner: "//images.example.test/banner.png",
+    address: "road",
+    phone: "abc",
+    email: "not-an-email",
+  });
+  assert.deepEqual(Object.keys(invalid.errors).sort(), [
+    "address",
+    "banner",
+    "description",
+    "email",
+    "logo",
+    "name",
+    "phone",
+  ]);
+  assert.equal(invalid.payload, undefined);
+});
+
+test("store profile form preserves current values and reports update API failures", async () => {
+  const store = {
+    ...validStoreProfile,
+    email: "shop@greenbasket.test",
+    logo: null,
+    banner: null,
+    id: STORE_ID,
+    slug: "green-basket-market",
+    managerId: "507f1f77bcf86cd799439013",
+    isActive: true,
+    createdAt: "2026-01-01T00:00:00.000Z",
+    updatedAt: "2026-01-02T00:00:00.000Z",
+  };
+  assert.deepEqual(storeProfileValuesFromStore(store), {
+    name: store.name,
+    description: store.description,
+    logo: "",
+    banner: "",
+    address: store.address,
+    phone: store.phone,
+    email: store.email,
+  });
+
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () =>
+    new Response(
+      JSON.stringify({ success: false, message: "Store profile is unavailable." }),
+      { status: 403, headers: { "Content-Type": "application/json" } }
+    );
+  try {
+    await assert.rejects(
+      storeApi.updateMyStore({ ...validStoreProfile, logo: null, banner: null }),
+      (error) => {
+        assert.ok(error instanceof ApiRequestError);
+        assert.equal(error.status, 403);
+        assert.equal(error.message, "Store profile is unavailable.");
+        return true;
+      }
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+
+  const profile = read("components/store-manager/StoreManagerProfileExperience.tsx");
+  assert.match(profile, /storeApi\.updateMyStore/);
+  assert.match(profile, /toast\.success/);
+  assert.match(profile, /toast\.error/);
+  assert.match(profile, /if \(submitLock\.current \|\| !values\) return/);
+  assert.match(profile, /setValues\(storeProfileValuesFromStore\(page\.store\)\)/);
 });
 
 test("deactivation API preserves 409 conflict responses", async () => {
@@ -363,6 +516,7 @@ test("manager routes keep role protection, navigation scope, and active states",
   assert.match(navigation, /usePathname/);
   assert.match(navigation, /aria-current=\{isActive \? "page" : undefined\}/);
   assert.match(navigation, /products\/new/);
+  assert.match(navigation, /dashboard\/store-manager\/profile/);
 });
 
 test("inactive products load from the manager list and cannot be reactivated", () => {
@@ -395,10 +549,33 @@ test("inactive stores cannot create products and the dashboard has honest states
   const list = read("components/store-manager/StoreManagerProductsExperience.tsx");
   assert.match(createPage, /!state\.store\.isActive/);
   assert.match(createPage, /Product creation is unavailable/);
-  assert.match(dashboard, /fetchAllPages/);
-  assert.match(dashboard, /Product statistics are unavailable/);
-  assert.match(dashboard, /Order statistics are unavailable/);
+  assert.match(dashboard, /getStoreDashboardStats/);
+  assert.match(dashboard, /Paid completed orders/);
+  assert.match(dashboard, /lowStockThreshold/);
   assert.match(dashboard, /currentOrders\.value\.orders\.length === 0/);
   assert.match(list, /Products could not be loaded/);
   assert.match(list, /No matching products/);
+});
+
+test("manager dashboard stats API uses the assigned-store server endpoint and cookies", async () => {
+  const stats = {
+    products: { total: 8, available: 6, lowStock: 2, outOfStock: 1, lowStockThreshold: 5 },
+    orders: { total: 10, pending: 2, completed: 4 },
+    sales: { total: 875.5, successfulOrderCount: 4 },
+  };
+  const originalFetch = globalThis.fetch;
+  let calledUrl;
+  let calledOptions;
+  globalThis.fetch = async (url, options) => {
+    calledUrl = String(url);
+    calledOptions = options;
+    return successfulResponse(stats);
+  };
+  try {
+    assert.deepEqual(await orderApi.getStoreDashboardStats(), stats);
+    assert.equal(new URL(calledUrl).pathname, "/api/orders/store/dashboard-stats");
+    assert.equal(calledOptions.credentials, "include");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });

@@ -11,8 +11,7 @@ export default function CustomerDashboardLayout({
 }) {
   return (
     <RoleGuard allow={CUSTOMER_ONLY} currentPath={CUSTOMER_DASHBOARD}>
-      <DashboardShell>
-        <CustomerDashboardNav />
+      <DashboardShell sidebar={<CustomerDashboardNav />}>
         {children}
       </DashboardShell>
     </RoleGuard>

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, ReceiptText } from "lucide-react";
+import { LayoutDashboard, ReceiptText, UserRound } from "lucide-react";
 
 const CUSTOMER_LINKS = [
   {
@@ -15,6 +15,11 @@ const CUSTOMER_LINKS = [
     label: "My orders",
     icon: ReceiptText,
   },
+  {
+    href: "/dashboard/customer/profile",
+    label: "Profile",
+    icon: UserRound,
+  },
 ] as const;
 
 export function CustomerDashboardNav() {
@@ -23,9 +28,9 @@ export function CustomerDashboardNav() {
   return (
     <nav
       aria-label="Customer account"
-      className="border-b border-[#dfe3d7] bg-[#fbfaf5]"
+      className="flex w-full flex-col gap-1"
     >
-      <div className="mx-auto flex w-full max-w-6xl gap-2 overflow-x-auto px-4 sm:px-6">
+      <div className="flex w-full flex-col gap-1">
         {CUSTOMER_LINKS.map(({ href, label, icon: Icon }) => {
           const active =
             href === "/dashboard/customer"
@@ -37,10 +42,10 @@ export function CustomerDashboardNav() {
               key={href}
               href={href}
               aria-current={active ? "page" : undefined}
-              className={`inline-flex min-h-12 shrink-0 items-center gap-2 border-b-2 px-3 text-sm font-medium transition-colors motion-reduce:transition-none ${
+              className={`inline-flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors motion-reduce:transition-none ${
                 active
-                  ? "border-[#315b42] text-[#244b36]"
-                  : "border-transparent text-[#68766a] hover:text-[#244b36]"
+                  ? "bg-[#edf4ed] text-[#244b36]"
+                  : "text-[#68766a] hover:bg-[#f5f7f3] hover:text-[#244b36]"
               }`}
             >
               <Icon aria-hidden="true" className="size-4" />

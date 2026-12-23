@@ -10,9 +10,10 @@ import {
   Wallet,
 } from "lucide-react";
 import { HeroCarousel } from "@/components/storefront/HeroCarousel";
+import { MotionButtonFeedback, MotionReveal } from "@/components/storefront/MotionReveal";
 import { ProductCard } from "@/components/storefront/ProductCard";
 import { ProductImage } from "@/components/storefront/ProductImage";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { productApi, storeApi } from "@/lib/api";
 import {
   formatCategory,
@@ -161,31 +162,41 @@ export function HomePageExperience() {
         </div>
       ) : null}
 
-      <CategoryDiscovery
-        status={catalogState.status}
-        categories={categories}
-        onRetry={retryCatalog}
-      />
+      <MotionReveal>
+        <CategoryDiscovery
+          status={catalogState.status}
+          categories={categories}
+          onRetry={retryCatalog}
+        />
+      </MotionReveal>
 
-      <FeaturedCollection
-        catalogState={catalogState}
-        products={featuredProducts}
-        storesById={storesById}
-        storesUnavailable={storeState.status === "error"}
-        onRetry={retryCatalog}
-      />
+      <MotionReveal delay={0.04}>
+        <FeaturedCollection
+          catalogState={catalogState}
+          products={featuredProducts}
+          storesById={storesById}
+          storesUnavailable={storeState.status === "error"}
+          onRetry={retryCatalog}
+        />
+      </MotionReveal>
 
-      <SpecialOffers
-        catalogState={catalogState}
-        products={offerProducts}
-        storesById={storesById}
-        storesUnavailable={storeState.status === "error"}
-        catalogueIsComplete={catalogueIsComplete}
-        onRetry={retryCatalog}
-      />
+      <MotionReveal delay={0.04}>
+        <SpecialOffers
+          catalogState={catalogState}
+          products={offerProducts}
+          storesById={storesById}
+          storesUnavailable={storeState.status === "error"}
+          catalogueIsComplete={catalogueIsComplete}
+          onRetry={retryCatalog}
+        />
+      </MotionReveal>
 
-      <WhyGreenBasket />
-      <MarketplaceStory />
+      <MotionReveal>
+        <WhyGreenBasket />
+      </MotionReveal>
+      <MotionReveal delay={0.04}>
+        <MarketplaceStory />
+      </MotionReveal>
     </div>
   );
 }
@@ -332,7 +343,7 @@ function FeaturedCollection({
           <CatalogFailure message={catalogState.message} onRetry={onRetry} />
         ) : products.length > 0 ? (
           <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 sm:gap-x-6 lg:grid-cols-4 lg:gap-x-7">
-            {products.map((product) => (
+            {products.map((product, index) => (
               <ProductCard
                 key={product.id}
                 product={product}
@@ -342,6 +353,8 @@ function FeaturedCollection({
                     : undefined
                 }
                 storeUnavailable={storesUnavailable}
+                animateOnView
+                entranceDelay={index * 0.07}
               />
             ))}
           </div>
@@ -354,12 +367,12 @@ function FeaturedCollection({
               Browse the shop for the products currently listed by GreenBasket
               stores.
             </p>
-            <Button
-              render={<Link href="/shop" />}
+            <ButtonLink
+              href="/shop"
               className="mt-5 rounded-sm bg-[#1d4934] text-white hover:bg-[#153a29]"
             >
               Browse the shop <ArrowRight aria-hidden="true" />
-            </Button>
+            </ButtonLink>
           </div>
         )}
       </div>
@@ -469,13 +482,15 @@ function SpecialOffers({
               and any reductions available there.
             </p>
           </div>
-          <Button
-            render={<Link href="/shop" />}
-            variant="outline"
-            className="min-h-11 rounded-sm border-[#c3cfbf] bg-transparent text-[#284a34]"
-          >
-            Browse the shop <ArrowRight aria-hidden="true" />
-          </Button>
+          <MotionButtonFeedback>
+            <ButtonLink
+              href="/shop"
+              variant="outline"
+              className="min-h-11 rounded-sm border-[#c3cfbf] bg-transparent text-[#284a34]"
+            >
+              Browse the shop <ArrowRight aria-hidden="true" />
+            </ButtonLink>
+          </MotionButtonFeedback>
         </div>
       )}
     </section>
@@ -712,14 +727,16 @@ function MarketplaceStory() {
           catalogue. Search the range, see the listed store and current price,
           then choose what you would like to add to your customer basket.
         </p>
-        <Button
-          render={<Link href="/shop" />}
-          size="lg"
-          className="mt-7 h-11 rounded-sm bg-[#1d4934] px-5 text-white hover:bg-[#153a29]"
-        >
-          Explore the GreenBasket shop
-          <ArrowRight aria-hidden="true" className="size-4" />
-        </Button>
+        <MotionButtonFeedback>
+          <ButtonLink
+            href="/shop"
+            size="lg"
+            className="mt-7 h-11 rounded-sm bg-[#1d4934] px-5 text-white hover:bg-[#153a29]"
+          >
+            Explore the GreenBasket shop
+            <ArrowRight aria-hidden="true" className="size-4" />
+          </ButtonLink>
+        </MotionButtonFeedback>
       </div>
     </section>
   );

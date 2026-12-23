@@ -16,6 +16,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ImageUploader } from "@/components/ui/ImageUploader";
+import { isImageUploadBlocked } from "@/lib/image-upload-controller";
 import { ProductImage } from "@/components/storefront/ProductImage";
 import { adminApi } from "@/lib/api";
 import {
@@ -24,7 +26,6 @@ import {
   getAdminProductFormValues,
   getAdminProductStoreOptions,
   isValidAdminProductId,
-  parseAdminProductImages,
   validateAdminProductForm,
 } from "@/lib/admin-product-utils";
 import type {
@@ -89,6 +90,8 @@ export function AdminProductFormExperience({
     getAdminProductFormValues()
   );
   const [errors, setErrors] = useState<AdminProductFormErrors>({});
+  const [imageUrls, setImageUrls] = useState<string[]>([]);
+  const [uploadsPending, setUploadsPending] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -104,6 +107,7 @@ export function AdminProductFormExperience({
         if (!controller.signal.aborted) {
           setProductState({ key: requestKey, kind: "ready", product });
           setFormValues(getAdminProductFormValues(product));
+          setImageUrls(product.images);
           setErrors({});
         }
       })
@@ -167,7 +171,6 @@ export function AdminProductFormExperience({
     mode === "edit" && product
       ? formValues.storeId !== (product.storeId ?? "")
       : false;
-  const imageUrls = parseAdminProductImages(formValues.images);
   const previewImages = imageUrls.slice(0, 4);
   const cannotSubmitForStore =
     mode === "create"
@@ -187,6 +190,12 @@ export function AdminProductFormExperience({
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submitLock.current) return;
+    if (uploadsPending) {
+      const message = "Upload or remove every selected image before saving.";
+      setServerError(message);
+      toast.error(message);
+      return;
+    }
 
     const validation = validateAdminProductForm(formValues, {
       mode,
@@ -197,6 +206,7 @@ export function AdminProductFormExperience({
     setServerError(null);
     setNotice(null);
     if (!validation.values) return;
+    if (imageUrls.length > 0) validation.values.images = imageUrls;
 
     if (mode === "create") {
       const selected = activeStores.find(
@@ -731,23 +741,25 @@ export function AdminProductFormExperience({
               </h2>
               <Field
                 id="admin-product-images"
-                label="Image URLs"
-                hint="Add one HTTP or HTTPS URL per line, up to 10 images, maximum 2048 characters each."
+                label="Product images"
+                hint="Upload JPEG, PNG, or WebP images (2 MB each), up to 10. Existing images remain unless removed."
                 error={errors.images}
               >
-                <textarea
+                <ImageUploader
                   id="admin-product-images"
-                  rows={5}
-                  value={formValues.images}
-                  onChange={(event) =>
-                    updateField("images", event.target.value)
+                  label="Product images"
+                  hint="Upload JPEG, PNG, or WebP images (2 MB each), up to 10. Existing images remain unless removed."
+                  value={imageUrls}
+                  onChange={(urls) => {
+                    setImageUrls(urls);
+                    updateField("images", urls.join("\n"));
+                  }}
+                  maxFiles={10}
+                  disabled={isSubmitting}
+                  error={errors.images}
+                  onStatusChange={(status) =>
+                    setUploadsPending(isImageUploadBlocked(status))
                   }
-                  aria-invalid={Boolean(errors.images)}
-                  aria-describedby={
-                    errors.images ? "admin-product-images-error" : undefined
-                  }
-                  placeholder="https://example.com/product.jpg"
-                  className="min-h-28 w-full rounded-lg border border-[#d9dfd4] bg-white px-3 py-2 text-sm leading-6 text-[#304b39] outline-none focus-visible:border-[#47724f] focus-visible:ring-3 focus-visible:ring-[#47724f]/30 aria-invalid:border-[#a64d3d]"
                 />
               </Field>
             </section>
@@ -777,7 +789,7 @@ export function AdminProductFormExperience({
             ) : (
               <div className="flex aspect-[4/3] flex-col items-center justify-center gap-2 border border-dashed border-[#cbd4c8] bg-[#f5f4ed] px-4 text-center text-sm text-[#718071]">
                 <X className="size-5" aria-hidden="true" />
-                Add a URL to preview an image.
+                Upload an image to preview it.
               </div>
             )}
             {imageUrls.length > previewImages.length ? (
@@ -787,8 +799,8 @@ export function AdminProductFormExperience({
               </p>
             ) : null}
             <p className="text-xs leading-relaxed text-[#718071]">
-              Images are loaded from the URLs you provide. No image upload
-              endpoint or upload credentials are used by this form.
+              Images are uploaded through GreenBasket&apos;s secure image
+              upload endpoint and stored by ImageBB.
             </p>
           </aside>
         </div>

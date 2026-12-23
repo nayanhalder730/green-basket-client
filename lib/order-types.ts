@@ -64,6 +64,7 @@ export interface CustomerOrder {
   createdAt: string;
   updatedAt: string;
   store: PublicCartStore | null;
+  isDirectPurchase?: boolean;
 }
 
 export interface CustomerOrderData {
@@ -133,6 +134,29 @@ export interface CreateCodOrderPayload {
 export interface CreateStripeCheckoutPayload {
   deliveryInfo: DeliveryInfo;
   paymentMethod?: "stripe";
+}
+
+export interface BuyNowPayload {
+  productId: string;
+  quantity: number;
+  deliveryInfo: DeliveryInfo;
+}
+
+export interface CheckoutQuote {
+  storeId: string;
+  items: OrderItemSnapshot[];
+  subtotal: number;
+  discountAmount: number;
+  deliveryFee: number;
+  totalAmount: number;
+}
+
+export interface CustomerInvoiceData extends CustomerOrderData {
+  customer: { name: string | null; email: string | null };
+}
+
+export interface CheckoutQuoteData {
+  quote: CheckoutQuote;
 }
 
 export interface StripeCheckoutSession {

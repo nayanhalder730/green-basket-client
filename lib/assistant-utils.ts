@@ -124,13 +124,10 @@ export function getAssistantErrorMessage(error: unknown): string {
       );
     }
     if (error.status === 503) {
-      return (
-        error.message ||
-        "The assistant is temporarily unavailable. Please try again later."
-      );
+      return "I couldn't reach the grocery assistant just now. Your question is still here. Please try again shortly.";
     }
     if (error.status === 504) {
-      return error.message || "The assistant took too long to respond. Please try again.";
+      return "The grocery assistant took too long to respond. Your question is still here. Please try again.";
     }
     if (error.status === 0) {
       return error.message;

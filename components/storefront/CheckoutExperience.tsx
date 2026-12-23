@@ -17,9 +17,9 @@ import {
 import { CustomerRouteGuard } from "@/components/storefront/CustomerRouteGuard";
 import { useCart } from "@/components/storefront/CartProvider";
 import { ProductImage } from "@/components/storefront/ProductImage";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ApiRequestError, orderApi, paymentApi } from "@/lib/api";
+import { ApiRequestError, orderApi, paymentApi, productApi } from "@/lib/api";
 import {
   canProceedToCheckout,
   canResumeStripeCheckout,
@@ -40,10 +40,12 @@ import {
   isValidOrderId,
 } from "@/lib/payment-return";
 import type {
+  CheckoutQuote,
   CustomerOrder,
   DeliveryInfo,
   OrderPaymentMethod,
 } from "@/lib/order-types";
+import type { Product } from "@/lib/product-types";
 
 type OrderRequestState =
   | { requestKey: string; kind: "loaded"; order: CustomerOrder }
@@ -292,14 +294,13 @@ function OrderReceipt({
           </Button>
         ) : null}
         {statusHref ? (
-          <Button
-            type="button"
+          <ButtonLink
+            href={statusHref}
             variant="outline"
-            render={<Link href={statusHref} />}
             className="min-h-11 border-[#cbd4c8] bg-transparent text-[#1d4934]"
           >
             Check Stripe payment status
-          </Button>
+          </ButtonLink>
         ) : null}
         <Button
           type="button"
@@ -326,7 +327,7 @@ function OrderReceipt({
   );
 }
 
-function CartOrderSummary() {
+function CartOrderSummary({ quote, quoteLoading, quoteError }: { quote: CheckoutQuote | null; quoteLoading: boolean; quoteError: string | null }) {
   const { cart } = useCart();
 
   if (!cart) return null;
@@ -363,16 +364,13 @@ function CartOrderSummary() {
           </li>
         ))}
       </ul>
-      <div className="mt-4 flex items-baseline justify-between">
-        <span className="text-sm text-[#647267]">Current cart subtotal</span>
-        <span className="font-serif text-xl font-semibold tabular-nums">
-          {formatProductPrice(cart.subtotal)}
-        </span>
-      </div>
-      <p className="mt-3 text-xs leading-5 text-[#71806e]">
-        The server calculates the final order total and delivery charge when the
-        order is created. This is not a final payable quote.
-      </p>
+      {quote ? <dl className="mt-4 space-y-2 border-t border-[#e1e5dc] pt-4 text-sm">
+        <div className="flex justify-between gap-3"><dt>Subtotal</dt><dd>{formatProductPrice(quote.subtotal)}</dd></div>
+        <div className="flex justify-between gap-3 text-[#315b42]"><dt>Discount</dt><dd>−{formatProductPrice(quote.discountAmount)}</dd></div>
+        <div className="flex justify-between gap-3"><dt>Delivery</dt><dd>{formatProductPrice(quote.deliveryFee)}</dd></div>
+        <div className="flex justify-between gap-3 border-t border-[#e1e5dc] pt-3 font-semibold"><dt>Total</dt><dd>{formatProductPrice(quote.totalAmount)}</dd></div>
+      </dl> : <p role={quoteError ? "alert" : "status"} className="mt-4 text-xs leading-5 text-[#71806e]">{quoteError ?? (quoteLoading ? "Calculating a current server quote…" : "A server quote will appear when the basket is available.")}</p>}
+      <p className="mt-3 text-xs leading-5 text-[#71806e]">The server revalidates prices and stock when the order is created.</p>
       {cart.hasUnavailableItems ? (
         <p
           role="alert"
@@ -397,7 +395,15 @@ export function CheckoutExperience() {
     hasOrderQuery &&
     orderId !== null &&
     isValidOrderId(orderId) &&
-    [...params.keys()].every((key) => key === "order_id");
+    [...params.keys()].every((key) => ["order_id", "buy_now", "quantity"].includes(key)) &&
+    (params.has("buy_now") === params.has("quantity"));
+  const buyNowProductId = getSingleQueryParam(params, "buy_now");
+  const buyNowQuantityRaw = getSingleQueryParam(params, "quantity");
+  const buyNowQuantity = buyNowQuantityRaw ? Number(buyNowQuantityRaw) : NaN;
+  const buyNowMode = Boolean(buyNowProductId && /^[0-9a-fA-F]{24}$/.test(buyNowProductId) && Number.isSafeInteger(buyNowQuantity) && buyNowQuantity > 0);
+  const retryPaymentMode = searchParams.has("retry_payment");
+  const [buyNowProduct, setBuyNowProduct] = useState<Product | null>(null);
+  const [quoteState, setQuoteState] = useState<{ key: string; quote: CheckoutQuote | null; loading: boolean; error: string | null }>({ key: "", quote: null, loading: false, error: null });
   const [orderRetryCount, setOrderRetryCount] = useState(0);
   const orderRequestKey = `${orderId ?? ""}:${orderRetryCount}`;
   const [orderRequest, setOrderRequest] = useState<OrderRequestState | null>(
@@ -423,7 +429,7 @@ export function CheckoutExperience() {
   const [isRefreshingOrder, setIsRefreshingOrder] = useState(false);
   const [isResuming, setIsResuming] = useState(false);
   const [paymentMethod, setPaymentMethod] =
-    useState<OrderPaymentMethod>("cod");
+    useState<OrderPaymentMethod>(buyNowMode || retryPaymentMode ? "stripe" : "cod");
   const [deliveryInfo, setDeliveryInfo] = useState<DeliveryInfo>({
     name: "",
     phone: "",
@@ -434,6 +440,40 @@ export function CheckoutExperience() {
   >({});
   const { cart, status: cartStatus, error: cartError, refresh } = useCart();
   const submissionInFlight = useRef(false);
+  const quoteKey = buyNowMode && buyNowProductId
+    ? `buy:${buyNowProductId}:${buyNowQuantity}`
+    : `cart:${cart?.id ?? "none"}:${cart?.updatedAt ?? ""}:${cart?.items.map((item) => `${item.productId}:${item.quantity}`).join(",") ?? ""}`;
+  const cartHasItems = Boolean(cart?.items.length);
+
+  useEffect(() => {
+    if (buyNowMode || retryPaymentMode) setPaymentMethod("stripe");
+  }, [buyNowMode, retryPaymentMode]);
+
+  useEffect(() => {
+    if (!buyNowMode && !cartHasItems) return;
+    const controller = new AbortController();
+    setQuoteState({ key: quoteKey, quote: null, loading: true, error: null });
+    const payload = buyNowMode && buyNowProductId
+      ? { productId: buyNowProductId, quantity: buyNowQuantity }
+      : undefined;
+    void orderApi.getCheckoutQuote(payload)
+      .then(({ quote }) => { if (!controller.signal.aborted) setQuoteState({ key: quoteKey, quote, loading: false, error: null }); })
+      .catch((error: unknown) => { if (!controller.signal.aborted) setQuoteState({ key: quoteKey, quote: null, loading: false, error: getErrorMessage(error) }); });
+    return () => controller.abort();
+  }, [buyNowMode, buyNowProductId, buyNowQuantity, quoteKey, cartHasItems]);
+
+  const visibleQuote = quoteState.key === quoteKey ? quoteState.quote : null;
+  const quoteLoading = quoteState.key === quoteKey && quoteState.loading;
+  const quoteError = quoteState.key === quoteKey ? quoteState.error : null;
+
+  useEffect(() => {
+    if (!buyNowMode || !buyNowProductId) return;
+    const controller = new AbortController();
+    void productApi.getById(buyNowProductId, controller.signal)
+      .then(({ product }) => { if (!controller.signal.aborted) setBuyNowProduct(product); })
+      .catch(() => { if (!controller.signal.aborted) setBuyNowProduct(null); });
+    return () => controller.abort();
+  }, [buyNowMode, buyNowProductId]);
 
   useEffect(() => {
     if (!orderQueryIsValid || !orderId) return;
@@ -484,7 +524,12 @@ export function CheckoutExperience() {
       sessionId ? { orderId: order.id, sessionId } : null
     );
     if (isValidOrderId(order.id)) {
-      router.replace(`/checkout?order_id=${encodeURIComponent(order.id)}`, {
+      const query = new URLSearchParams({ order_id: order.id });
+      if (buyNowMode && buyNowProductId) {
+        query.set("buy_now", buyNowProductId);
+        query.set("quantity", String(buyNowQuantity));
+      }
+      router.replace(`/checkout?${query.toString()}`, {
         scroll: false,
       });
     }
@@ -494,9 +539,9 @@ export function CheckoutExperience() {
     info: DeliveryInfo,
     resumeOrder?: CustomerOrder
   ): Promise<boolean> {
-    const data = await paymentApi.createCheckoutSession({
-      deliveryInfo: info,
-    });
+    const data = buyNowMode && buyNowProductId
+      ? await paymentApi.createBuyNowCheckoutSession({ productId: buyNowProductId, quantity: buyNowQuantity, deliveryInfo: info })
+      : await paymentApi.createCheckoutSession({ deliveryInfo: info });
     if (!data?.order || !isValidOrderId(data.order.id)) {
       throw new Error("GreenBasket returned incomplete checkout details.");
     }
@@ -569,7 +614,7 @@ export function CheckoutExperience() {
     setDeliveryErrors(errors);
     if (Object.keys(errors).length > 0) return;
 
-    if (!canProceedToCheckout(cart)) {
+    if (!buyNowMode && !canProceedToCheckout(cart)) {
       setCheckoutError(
         "Your basket must contain available items from one active store before checkout."
       );
@@ -584,10 +629,9 @@ export function CheckoutExperience() {
     let keepSubmissionLocked = false;
     try {
       if (paymentMethod === "cod") {
-        const data = await orderApi.createCodOrder({
-          paymentMethod: "cod",
-          deliveryInfo: normalizedInfo,
-        });
+        const data = buyNowMode && buyNowProductId
+          ? await orderApi.createBuyNowCodOrder({ productId: buyNowProductId, quantity: buyNowQuantity, deliveryInfo: normalizedInfo })
+          : await orderApi.createCodOrder({ paymentMethod: "cod", deliveryInfo: normalizedInfo });
         if (!data?.order || !isValidOrderId(data.order.id)) {
           throw new Error("GreenBasket returned incomplete order details.");
         }
@@ -627,7 +671,9 @@ export function CheckoutExperience() {
   async function resumeStripeCheckout(order: CustomerOrder) {
     if (submissionBlockedReason || submissionInFlight.current) return;
     const savedInfo = getOrderDeliveryInfo(order);
-    if (!savedInfo || !canResumeStripeCheckout(cart, order)) {
+    const directOrderMatches = buyNowMode && buyNowProductId && order.items.length === 1 &&
+      order.items[0].productId === buyNowProductId && order.items[0].quantity === buyNowQuantity;
+    if (!savedInfo || (!directOrderMatches && !canResumeStripeCheckout(cart, order))) {
       setResumeError(
         "This pending checkout no longer matches your current basket or delivery details. Review your basket before starting a new checkout."
       );
@@ -825,7 +871,7 @@ export function CheckoutExperience() {
     );
   }
 
-  if (cartStatus === "loading" || cartStatus === "idle") {
+  if (!buyNowMode && (cartStatus === "loading" || cartStatus === "idle")) {
     return (
       <section
         role="status"
@@ -837,7 +883,7 @@ export function CheckoutExperience() {
     );
   }
 
-  if (cartStatus === "error") {
+  if (!buyNowMode && cartStatus === "error") {
     return (
       <section className="min-h-[65vh] bg-[#f7f5ed] px-4 py-16 text-[#183b2b]">
         <div className="mx-auto max-w-xl border border-[#e4c9bd] bg-[#fff7f2] p-6 text-[#754534]">
@@ -867,7 +913,7 @@ export function CheckoutExperience() {
     );
   }
 
-  if (!cart?.items.length) {
+  if (!buyNowMode && !cart?.items.length) {
     return (
       <section className="min-h-[65vh] bg-[#f7f5ed] px-4 py-20 text-center text-[#183b2b]">
         <h1 className="font-serif text-3xl">Your basket is empty</h1>
@@ -884,7 +930,7 @@ export function CheckoutExperience() {
     );
   }
 
-  if (!canProceedToCheckout(cart)) {
+  if (!buyNowMode && !canProceedToCheckout(cart)) {
     return (
       <section className="min-h-[65vh] bg-[#f7f5ed] px-4 py-12 text-[#183b2b] sm:px-7 lg:px-12">
         <div className="mx-auto max-w-3xl border border-[#e3d8b9] bg-[#fbf7e9] p-6">
@@ -1066,7 +1112,7 @@ export function CheckoutExperience() {
                 Choose one of the payment methods available for GreenBasket.
               </p>
               <div className="mt-5 grid gap-3 sm:grid-cols-2">
-                <label
+                {!buyNowMode && !retryPaymentMode ? <label
                   className={`flex cursor-pointer gap-3 border p-4 transition-colors focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[#47724f] ${
                     paymentMethod === "cod"
                       ? "border-[#1d4934] bg-[#edf1e8]"
@@ -1090,7 +1136,7 @@ export function CheckoutExperience() {
                       as unpaid.
                     </span>
                   </span>
-                </label>
+                </label> : null}
                 <label
                   className={`flex cursor-pointer gap-3 border p-4 transition-colors focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[#47724f] ${
                     paymentMethod === "stripe"
@@ -1193,7 +1239,22 @@ export function CheckoutExperience() {
             </div>
           </form>
 
-          <CartOrderSummary />
+          {buyNowMode ? (
+            <aside className="h-fit border border-[#d9dfd4] bg-[#fbfaf6] p-5 lg:sticky lg:top-6">
+              <p className="text-[0.66rem] font-semibold tracking-[0.18em] text-[#71806e] uppercase">BUY NOW</p>
+              {buyNowProduct ? <div className="mt-4 flex items-center gap-3">
+                <ProductImage src={buyNowProduct.images[0]} alt={buyNowProduct.name} className="size-16 shrink-0 bg-[#e8e9df]" />
+                <div><h2 className="font-serif text-xl">{buyNowProduct.name}</h2><p className="text-sm text-[#647267]">Quantity {buyNowQuantity} · {buyNowProduct.unit}</p></div>
+              </div> : <p role="status" className="mt-4 text-sm text-[#647267]">Loading selected product…</p>}
+              {visibleQuote ? <dl className="mt-4 space-y-2 border-t border-[#e1e5dc] pt-4 text-sm">
+                <div className="flex justify-between gap-3"><dt>Subtotal</dt><dd>{formatProductPrice(visibleQuote.subtotal)}</dd></div>
+                <div className="flex justify-between gap-3"><dt>Discount</dt><dd>−{formatProductPrice(visibleQuote.discountAmount)}</dd></div>
+                <div className="flex justify-between gap-3"><dt>Delivery</dt><dd>{formatProductPrice(visibleQuote.deliveryFee)}</dd></div>
+                <div className="flex justify-between gap-3 border-t pt-3 font-semibold"><dt>Total</dt><dd>{formatProductPrice(visibleQuote.totalAmount)}</dd></div>
+              </dl> : <p role={quoteError ? "alert" : "status"} className="mt-4 text-xs text-[#71806e]">{quoteError ?? (quoteLoading ? "Calculating server quote…" : "Quote unavailable")}</p>}
+              <p className="mt-4 border-t border-[#e1e5dc] pt-4 text-xs leading-5 text-[#71806e]">Only this product will be ordered. Your existing basket stays unchanged. The server verifies stock and recalculates the final total.</p>
+            </aside>
+          ) : <CartOrderSummary quote={visibleQuote} quoteLoading={quoteLoading} quoteError={quoteError} />}
         </div>
       </div>
     </section>

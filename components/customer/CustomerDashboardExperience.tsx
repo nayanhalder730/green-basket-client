@@ -7,9 +7,12 @@ import {
   ArrowRight,
   CalendarDays,
   CircleAlert,
+  ClipboardList,
   Mail,
   Phone,
   RefreshCw,
+  ShoppingBag,
+  ShoppingCart,
   UserRound,
 } from "lucide-react";
 import { useAuth } from "@/components/providers/AuthProvider";
@@ -76,7 +79,7 @@ function ProfileOverview() {
   return (
     <section
       aria-labelledby="profile-heading"
-      className="border-y border-[#dfe3d7] bg-[#fbfaf5] px-5 py-6 sm:px-8 sm:py-8"
+      className="rounded-2xl border border-[#dfe3d7] bg-white px-5 py-6 shadow-sm sm:px-8 sm:py-8"
     >
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 sm:flex-row sm:items-center">
         <div
@@ -102,17 +105,17 @@ function ProfileOverview() {
         </div>
 
         <div className="min-w-0 flex-1">
-          <p className="text-[0.68rem] font-semibold tracking-[0.2em] text-[#71806e] uppercase">
-            Your GreenBasket account
+          <p className="text-xs font-semibold tracking-[0.16em] text-[#71806e] uppercase">
+            Customer dashboard
           </p>
           <h1
             id="profile-heading"
             className="mt-1 font-serif text-3xl font-medium tracking-[-0.025em] text-[#263e30] sm:text-4xl"
           >
-            Welcome, {user.name}
+            Welcome back, {user.name}
           </h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-[#68766a]">
-            A thoughtful view of your orders and account details, all in one place.
+            Here is your order activity. Find something fresh for your next basket.
           </p>
         </div>
 
@@ -161,7 +164,7 @@ function StatBlock({
   detail?: string;
 }) {
   return (
-    <div className="min-w-0 border-l border-[#dfe3d7] pl-4 first:border-l-0 first:pl-0 sm:pl-5">
+    <div className="min-w-0 rounded-xl border border-[#dfe3d7] bg-white p-4 shadow-sm sm:p-5">
       <p className="text-xs font-medium text-[#71806e]">{label}</p>
       <p className="mt-2 font-serif text-2xl tabular-nums text-[#263e30] sm:text-3xl">
         {value}
@@ -245,7 +248,21 @@ export function CustomerDashboardExperience() {
     <main className="min-h-full flex-1 bg-[#f6f5ee] text-[#293c2e]">
       <ProfileOverview />
 
-      <div className="mx-auto w-full max-w-6xl px-5 py-8 sm:px-8 sm:py-11">
+      <div className="mx-auto w-full max-w-6xl px-1 py-6 sm:px-2 sm:py-8">
+        <section aria-label="Quick actions" className="mb-7 grid gap-3 sm:grid-cols-3">
+          <Link href="/shop" className="group flex min-h-20 items-center gap-3 rounded-xl border border-[#dfe3d7] bg-white px-4 py-4 shadow-sm transition-colors hover:border-[#b8cbb8] hover:bg-[#fbfdf9] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#315b42]">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-[#edf4ed] text-[#315b42]"><ShoppingBag aria-hidden="true" className="size-5" /></span>
+            <span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-[#293c2e]">Browse products</span><span className="mt-0.5 block text-xs text-[#71806e]">Shop fresh groceries</span></span><ArrowRight aria-hidden="true" className="size-4 text-[#71806e] transition-transform group-hover:translate-x-0.5" />
+          </Link>
+          <Link href="/cart" className="group flex min-h-20 items-center gap-3 rounded-xl border border-[#dfe3d7] bg-white px-4 py-4 shadow-sm transition-colors hover:border-[#b8cbb8] hover:bg-[#fbfdf9] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#315b42]">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-[#edf4ed] text-[#315b42]"><ShoppingCart aria-hidden="true" className="size-5" /></span>
+            <span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-[#293c2e]">View cart</span><span className="mt-0.5 block text-xs text-[#71806e]">Review your basket</span></span><ArrowRight aria-hidden="true" className="size-4 text-[#71806e] transition-transform group-hover:translate-x-0.5" />
+          </Link>
+          <Link href="/dashboard/customer/orders" className="group flex min-h-20 items-center gap-3 rounded-xl border border-[#dfe3d7] bg-white px-4 py-4 shadow-sm transition-colors hover:border-[#b8cbb8] hover:bg-[#fbfdf9] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#315b42]">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-[#edf4ed] text-[#315b42]"><ClipboardList aria-hidden="true" className="size-5" /></span>
+            <span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-[#293c2e]">Order history</span><span className="mt-0.5 block text-xs text-[#71806e]">See all your orders</span></span><ArrowRight aria-hidden="true" className="size-4 text-[#71806e] transition-transform group-hover:translate-x-0.5" />
+          </Link>
+        </section>
         <section aria-labelledby="orders-at-a-glance">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
@@ -275,7 +292,7 @@ export function CustomerDashboardExperience() {
 
           <div
             aria-live="polite"
-            className="mt-6 grid grid-cols-2 gap-y-6 border-y border-[#dfe3d7] bg-[#fbfaf5] px-4 py-5 sm:grid-cols-3 sm:px-6 lg:grid-cols-5"
+            className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4"
           >
             <StatBlock
               label="Total orders"
@@ -288,18 +305,14 @@ export function CustomerDashboardExperience() {
               }
               detail="All orders"
             />
-            <StatBlock label="Pending" value={countValue(visibleState.counts?.pending)} />
+            <StatBlock label="Pending orders" value={countValue(visibleState.counts?.pending)} />
             <StatBlock
-              label="In progress"
-              value={countValue(visibleState.counts?.inProgress)}
-            />
-            <StatBlock
-              label="Completed"
+              label="Delivered orders"
               value={countValue(visibleState.counts?.completed)}
               detail="Delivered"
             />
             <StatBlock
-              label="Cancelled"
+              label="Cancelled orders"
               value={countValue(visibleState.counts?.cancelled)}
             />
           </div>

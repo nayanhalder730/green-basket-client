@@ -53,6 +53,13 @@ export interface UserResponseData {
   user: PublicUser;
 }
 
+/** Editable personal profile fields. Email and authorization fields are immutable here. */
+export interface UpdateProfilePayload {
+  name: string;
+  avatarUrl: string | null;
+  phone: string | null;
+}
+
 /** POST /api/auth/forgot-password request body. */
 export interface ForgotPasswordPayload {
   email: string;
@@ -67,4 +74,13 @@ export interface ResetPasswordPayload {
 /** Response `data` for /forgot-password and /reset-password. */
 export interface PasswordResetResponseData {
   message: string;
+}
+
+/** POST /api/uploads/image response data. */
+export interface UploadImageResponseData {
+  url: string;
+  displayUrl?: string;
+  width?: number;
+  height?: number;
+  size?: number;
 }

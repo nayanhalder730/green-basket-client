@@ -16,7 +16,8 @@ import {
   X,
 } from "lucide-react";
 import { ProductImage } from "@/components/storefront/ProductImage";
-import { Button } from "@/components/ui/button";
+import { InvoiceDownloadButton } from "@/components/payments/InvoiceDownloadButton";
+import { Button, ButtonLink } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -243,10 +244,15 @@ export function CustomerOrderDetailExperience({
     cancelNotice?.orderId === orderId ? cancelNotice.message : null;
   const canCancel = canCancelCustomerOrder(order);
   const currency = order.currency ?? "USD";
+  const stripeRetryQuery = new URLSearchParams({ order_id: order.id });
+  if (order.isDirectPurchase && order.items[0]) {
+    stripeRetryQuery.set("buy_now", order.items[0].productId);
+    stripeRetryQuery.set("quantity", String(order.items[0].quantity));
+  }
 
   return (
     <main className="min-h-full flex-1 bg-[#f6f5ee] text-[#293c2e]">
-      <div className="mx-auto w-full max-w-6xl px-5 py-8 sm:px-8 sm:py-11">
+      <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-7 sm:py-9">
         <Link
           href="/dashboard/customer/orders"
           className="inline-flex min-h-10 items-center gap-2 rounded-md px-2 text-sm font-semibold text-[#315b42] transition-colors hover:bg-[#e9eee4] motion-reduce:transition-none"
@@ -255,7 +261,7 @@ export function CustomerOrderDetailExperience({
           My orders
         </Link>
 
-        <header className="mt-5 border-y border-[#dfe3d7] bg-[#fbfaf5] px-5 py-6 sm:px-8 sm:py-8">
+        <header className="mt-5 rounded-2xl border border-[#dfe3d7] bg-white px-5 py-6 shadow-sm sm:px-8 sm:py-8">
           <div className="flex flex-wrap items-start justify-between gap-5">
             <div>
               <p className="text-[0.68rem] font-semibold tracking-[0.2em] text-[#71806e] uppercase">
@@ -292,9 +298,9 @@ export function CustomerOrderDetailExperience({
           </p>
         ) : null}
 
-        <div className="mt-7 grid items-start gap-9 lg:grid-cols-[minmax(0,1fr)_19rem]">
-          <div className="min-w-0 space-y-9">
-            <section aria-labelledby="items-heading">
+        <div className="mt-6 grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
+          <div className="min-w-0 space-y-5">
+            <section aria-labelledby="items-heading" className="rounded-2xl border border-[#dfe3d7] bg-white px-5 py-5 shadow-sm sm:px-6">
               <div className="flex items-end justify-between border-b border-[#dfe3d7] pb-3">
                 <h2
                   id="items-heading"
@@ -311,7 +317,7 @@ export function CustomerOrderDetailExperience({
                 {order.items.map((item) => (
                   <article
                     key={item.productId}
-                    className="grid grid-cols-[5rem_minmax(0,1fr)] gap-4 py-5 sm:grid-cols-[6rem_minmax(0,1fr)_auto] sm:items-center"
+                    className="grid grid-cols-[5rem_minmax(0,1fr)] gap-4 py-5 first:pt-4 sm:grid-cols-[6rem_minmax(0,1fr)_auto] sm:items-center"
                   >
                     <ProductImage
                       src={item.image}
@@ -340,7 +346,7 @@ export function CustomerOrderDetailExperience({
               </div>
             </section>
 
-            <section aria-labelledby="timeline-heading">
+            <section aria-labelledby="timeline-heading" className="rounded-2xl border border-[#dfe3d7] bg-white px-5 py-5 shadow-sm sm:px-6">
               <div className="border-b border-[#dfe3d7] pb-3">
                 <p className="text-[0.68rem] font-semibold tracking-[0.2em] text-[#71806e] uppercase">
                   Progress from the store
@@ -436,7 +442,7 @@ export function CustomerOrderDetailExperience({
 
             <section
               aria-labelledby="delivery-heading"
-              className="border-y border-[#dfe3d7] px-1 py-4"
+              className="rounded-2xl border border-[#dfe3d7] bg-white px-5 py-5 shadow-sm sm:px-6"
             >
               <h2
                 id="delivery-heading"
@@ -469,7 +475,7 @@ export function CustomerOrderDetailExperience({
 
             <section
               aria-labelledby="payment-heading"
-              className="border-y border-[#dfe3d7] px-1 py-4"
+              className="rounded-2xl border border-[#dfe3d7] bg-white px-5 py-5 shadow-sm sm:px-6"
             >
               <h2
                 id="payment-heading"
@@ -507,6 +513,10 @@ export function CustomerOrderDetailExperience({
                   </div>
                 ) : null}
               </dl>
+              {order.paymentStatus === "paid" ? <div className="mt-4"><InvoiceDownloadButton orderId={order.id} /></div> : null}
+              {order.paymentMethod === "stripe" && order.paymentStatus === "unpaid" && order.status === "pending" ? (
+                <ButtonLink variant="outline" href={`/checkout?${stripeRetryQuery.toString()}`} className="mt-4 w-full">Continue Stripe checkout</ButtonLink>
+              ) : null}
             </section>
 
             {canCancel ? (

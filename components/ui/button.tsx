@@ -1,4 +1,6 @@
 import { Button as ButtonPrimitive } from "@base-ui/react/button"
+import Link from "next/link"
+import type { ComponentProps } from "react"
 import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "cn"
 
@@ -54,4 +56,22 @@ function Button({
   )
 }
 
-export { Button, buttonVariants }
+type ButtonLinkProps = Omit<ComponentProps<typeof Link>, "className"> &
+  VariantProps<typeof buttonVariants> & { className?: string }
+
+/** A semantic Next.js link styled with the shared button variants. */
+function ButtonLink({
+  className,
+  variant = "default",
+  size = "default",
+  ...props
+}: ButtonLinkProps) {
+  return (
+    <Link
+      className={cn(buttonVariants({ variant, size, className }))}
+      {...props}
+    />
+  )
+}
+
+export { Button, ButtonLink, buttonVariants }

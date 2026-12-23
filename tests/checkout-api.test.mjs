@@ -82,6 +82,52 @@ test("customer order lookup is scoped to the documented customer route", async (
   }
 });
 
+test("Buy Now sends only the selected product and quantity through customer checkout APIs", async () => {
+  const originalFetch = globalThis.fetch;
+  const requests = [];
+  globalThis.fetch = async (url, options) => {
+    requests.push({ path: new URL(String(url)).pathname, body: JSON.parse(options.body), credentials: options.credentials });
+    return successfulResponse({ order: { id: ORDER_ID }, checkoutSession: null });
+  };
+  try {
+    const payload = { productId: ORDER_ID, quantity: 2, deliveryInfo: DELIVERY_INFO };
+    await orderApi.createBuyNowCodOrder(payload);
+    await paymentApi.createBuyNowCheckoutSession(payload);
+    assert.deepEqual(requests, [
+      { path: "/api/orders/buy-now", body: payload, credentials: "include" },
+      { path: "/api/payments/buy-now/checkout-session", body: payload, credentials: "include" },
+    ]);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("checkout quote and invoice APIs use authenticated customer endpoints", async () => {
+  const originalFetch = globalThis.fetch;
+  const requests = [];
+  globalThis.fetch = async (url, options) => {
+    requests.push({ path: new URL(String(url)).pathname, method: options.method, credentials: options.credentials, body: options.body ? JSON.parse(options.body) : undefined });
+    if (String(url).includes("/invoice")) return new Response(new Blob(["%PDF-1.4"], { type: "application/pdf" }), {
+      headers: { "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename="GreenBasket-Invoice-${ORDER_ID}.pdf"` },
+    });
+    return successfulResponse({ quote: {} });
+  };
+  try {
+    await orderApi.getCheckoutQuote();
+    await orderApi.getCheckoutQuote({ productId: ORDER_ID, quantity: 3 });
+    const invoice = await orderApi.getMyInvoice(ORDER_ID);
+    assert.equal(invoice.blob.type, "application/pdf");
+    assert.equal(invoice.filename, `GreenBasket-Invoice-${ORDER_ID}.pdf`);
+    assert.deepEqual(requests, [
+      { path: "/api/orders/quote", method: "POST", credentials: "include", body: {} },
+      { path: "/api/orders/quote", method: "POST", credentials: "include", body: { productId: ORDER_ID, quantity: 3 } },
+      { path: `/api/orders/my/${ORDER_ID}/invoice`, method: undefined, credentials: "include", body: undefined },
+    ]);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test("checkout APIs preserve backend conflict responses", async () => {
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async () =>

@@ -15,9 +15,10 @@ import {
   TriangleAlert,
 } from "lucide-react";
 import { SessionRecovery } from "@/components/auth/SessionRecovery";
+import { InvoiceDownloadButton } from "@/components/payments/InvoiceDownloadButton";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -40,7 +41,7 @@ import {
 } from "@/lib/payment-return";
 import type { PaymentResult, PaymentStatus } from "@/lib/payment-types";
 
-type ReturnKind = "success" | "cancel";
+type ReturnKind = "success" | "cancel" | "failure";
 
 type PageState =
   | { kind: "loading" }
@@ -149,10 +150,23 @@ function StatusIcon({ status }: { status: PaymentStatus }) {
 function ReturnActions({
   retry,
   resumeOrderId,
+  orderId,
+  retryFailed,
+  resumeDirect,
 }: {
   retry?: () => void;
   resumeOrderId?: string;
+  orderId?: string;
+  retryFailed?: boolean;
+  resumeDirect?: { productId: string; quantity: number };
 }) {
+  const resumeQuery = resumeOrderId && isValidOrderId(resumeOrderId)
+    ? new URLSearchParams({ order_id: resumeOrderId })
+    : null;
+  if (resumeQuery && resumeDirect) {
+    resumeQuery.set("buy_now", resumeDirect.productId);
+    resumeQuery.set("quantity", String(resumeDirect.quantity));
+  }
   return (
     <CardFooter className="flex flex-col gap-3 px-6 py-5 sm:flex-row sm:justify-between sm:px-8">
       <Link
@@ -163,21 +177,27 @@ function ReturnActions({
         Return to GreenBasket
       </Link>
       <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
-        {resumeOrderId && isValidOrderId(resumeOrderId) ? (
-          <Button
-            type="button"
+        {resumeQuery ? (
+          <ButtonLink
             variant="outline"
             size="lg"
-            render={
-              <Link
-                href={`/checkout?order_id=${encodeURIComponent(resumeOrderId)}`}
-              />
-            }
+            href={`/checkout?${resumeQuery.toString()}`}
             className="h-10 w-full sm:w-auto"
           >
             Return to checkout
-          </Button>
+          </ButtonLink>
         ) : null}
+        {orderId && isValidOrderId(orderId) ? (
+          <ButtonLink
+            variant="outline"
+            size="lg"
+            href={`/dashboard/customer/orders/${encodeURIComponent(orderId)}`}
+            className="h-10 w-full sm:w-auto"
+          >
+            View order
+          </ButtonLink>
+        ) : null}
+        {retryFailed ? <ButtonLink variant="outline" size="lg" href="/checkout?retry_payment=1" className="h-10 w-full sm:w-auto">Retry payment</ButtonLink> : null}
         {retry ? (
           <Button
             type="button"
@@ -190,10 +210,10 @@ function ReturnActions({
           </Button>
         ) : null}
         <Link
-          href="/dashboard/customer"
+          href="/dashboard/customer/orders"
           className="inline-flex h-10 items-center justify-center rounded-lg px-3 text-sm font-medium text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
-          Customer dashboard
+          Customer orders
         </Link>
       </div>
     </CardFooter>
@@ -201,13 +221,19 @@ function ReturnActions({
 }
 
 function OrderDetails({ result }: { result: PaymentResult }) {
+  const currency = result.order.currency?.toUpperCase() ?? "USD";
+  const amount = new Intl.NumberFormat("en", {
+    style: "currency",
+    currency: /^[A-Z]{3}$/.test(currency) ? currency : "USD",
+  });
   return (
-    <dl className="grid gap-4 rounded-xl border bg-muted/20 p-4 sm:grid-cols-2">
+    <div className="space-y-4 rounded-xl border bg-muted/20 p-4">
+      <dl className="grid gap-4 sm:grid-cols-2">
       <div>
         <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-          Order number
+          Order ID
         </dt>
-        <dd className="mt-1 break-all font-medium">{result.orderNumber}</dd>
+        <dd className="mt-1 break-all font-medium">{result.orderId}</dd>
       </div>
       <div>
         <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
@@ -217,7 +243,16 @@ function OrderDetails({ result }: { result: PaymentResult }) {
           {formatOrderStatus(result.orderStatus)}
         </dd>
       </div>
-    </dl>
+      <div><dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Order number</dt><dd className="mt-1 break-all font-medium">{result.orderNumber}</dd></div>
+      <div><dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Order date</dt><dd className="mt-1 font-medium">{new Date(result.order.createdAt).toLocaleString()}</dd></div>
+      <div><dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Total {result.paymentStatus === "paid" ? "paid" : "due"}</dt><dd className="mt-1 font-semibold">{amount.format(result.order.totalAmount)}</dd></div>
+      {result.order.transactionId ? <div className="sm:col-span-2"><dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Transaction ID</dt><dd className="mt-1 break-all font-medium">{result.order.transactionId}</dd></div> : null}
+      {result.order.paidAt ? <div><dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Payment date</dt><dd className="mt-1 font-medium">{new Date(result.order.paidAt).toLocaleString()}</dd></div> : null}
+      </dl>
+      <div className="border-t pt-3"><h2 className="font-semibold">Purchased products</h2><ul className="mt-2 space-y-2 text-sm">{result.order.items.map((item) => <li key={item.productId} className="flex justify-between gap-3"><span>{item.name} · {item.quantity} {item.unit}</span><span>{amount.format(item.lineSubtotal)}</span></li>)}</ul></div>
+      <div className="border-t pt-3"><h2 className="font-semibold">Delivery information</h2><p className="mt-1 text-sm">{result.order.deliveryInfo.name}</p><p className="text-sm">{result.order.deliveryInfo.phone}</p><p className="whitespace-pre-line text-sm">{result.order.deliveryInfo.address}</p></div>
+      {result.paymentStatus === "paid" ? <InvoiceDownloadButton orderId={result.orderId} /> : null}
+    </div>
   );
 }
 
@@ -228,7 +263,7 @@ export function PaymentReturnPage({ kind }: { kind: ReturnKind }) {
   const searchParams = useSearchParams();
   const queryString = searchParams.toString();
   const returnUrl = queryString ? `${pathname}?${queryString}` : pathname;
-  const identifierKey = kind === "success" ? "session_id" : "order_id";
+  const identifierKey = kind === "cancel" ? "order_id" : "session_id";
   const identifier = getSingleQueryParam(
     new URLSearchParams(queryString),
     identifierKey
@@ -236,7 +271,7 @@ export function PaymentReturnPage({ kind }: { kind: ReturnKind }) {
   const identifierError =
     identifier === null
       ? `The payment return is missing a valid ${identifierKey}.`
-      : kind === "success" && !isValidStripeSessionId(identifier)
+      : kind !== "cancel" && !isValidStripeSessionId(identifier)
         ? `The ${identifierKey} is not in a valid format.`
         : kind === "cancel" && !isValidOrderId(identifier)
           ? `The ${identifierKey} is not in a valid format.`
@@ -260,7 +295,7 @@ export function PaymentReturnPage({ kind }: { kind: ReturnKind }) {
   useEffect(() => {
     if (!isCustomer || identifier === null) return;
     if (
-      kind === "success"
+      kind !== "cancel"
         ? !isValidStripeSessionId(identifier)
         : !isValidOrderId(identifier)
     ) {
@@ -273,7 +308,7 @@ export function PaymentReturnPage({ kind }: { kind: ReturnKind }) {
     async function loadPaymentResult() {
       try {
         const result =
-          kind === "success"
+          kind !== "cancel"
             ? await pollPaymentResult(
                 (signal) => paymentApi.getSuccess(paymentIdentifier, signal),
                 controller.signal
@@ -298,6 +333,18 @@ export function PaymentReturnPage({ kind }: { kind: ReturnKind }) {
     return () => controller.abort();
   }, [identifier, isCustomer, kind, requestKey, retryCount]);
 
+  useEffect(() => {
+    if (
+      kind === "success" &&
+      identifier &&
+      pageState.kind === "result" &&
+      pageState.requestKey === requestKey &&
+      pageState.result.paymentStatus === "failed"
+    ) {
+      router.replace(`/payment/failure?session_id=${encodeURIComponent(identifier)}`);
+    }
+  }, [identifier, kind, pageState, requestKey, router]);
+
   if (authStatus === "error") return <SessionRecovery />;
 
   if (
@@ -320,7 +367,7 @@ export function PaymentReturnPage({ kind }: { kind: ReturnKind }) {
 
   const isValidIdentifier =
     identifier !== null &&
-    (kind === "success"
+    (kind !== "cancel"
       ? isValidStripeSessionId(identifier)
       : isValidOrderId(identifier));
 
@@ -386,22 +433,27 @@ export function PaymentReturnPage({ kind }: { kind: ReturnKind }) {
   const paymentCopy = PAYMENT_STATUS_COPY[result.paymentStatus];
   const statusBadgeClass = STATUS_STYLES[result.paymentStatus];
   const isSuccessPage = kind === "success";
+  const isFailurePage = kind === "failure";
 
   return (
     <PaymentReturnShell>
       <CardHeader className="gap-3 p-6 sm:p-8">
         <Badge className="w-fit bg-emerald-50 text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-200">
-          {isSuccessPage ? "PAYMENT UPDATE" : "CHECKOUT UPDATE"}
+          {isFailurePage ? "PAYMENT FAILURE" : isSuccessPage ? "PAYMENT UPDATE" : "CHECKOUT UPDATE"}
         </Badge>
         <h1 className="font-heading text-2xl font-semibold tracking-tight sm:text-3xl">
-          {isSuccessPage
-            ? paymentCopy.title
-            : "Checkout cancelled or interrupted"}
+          {isFailurePage && result.paymentStatus === "failed"
+            ? "Payment could not be completed"
+            : isFailurePage || isSuccessPage
+              ? paymentCopy.title
+              : "Checkout cancelled or interrupted"}
         </h1>
         <CardDescription>
-          {isSuccessPage
-            ? paymentCopy.description
-            : "The checkout returned to GreenBasket before it finished. This does not by itself cancel your order; the status below is from your customer account."}
+          {isFailurePage && result.paymentStatus === "failed"
+            ? "GreenBasket confirmed that this payment did not complete. No payment details are shown here. You can review the saved order for its current status."
+            : isFailurePage || isSuccessPage
+              ? paymentCopy.description
+              : "The checkout returned to GreenBasket before it finished. This does not by itself cancel your order; the status below is from your customer account."}
         </CardDescription>
       </CardHeader>
 
@@ -417,7 +469,7 @@ export function PaymentReturnPage({ kind }: { kind: ReturnKind }) {
               Payment {paymentCopy.label.toLowerCase()}
             </p>
             <p className="mt-1 text-sm opacity-90">
-              {result.paymentStatus === "unpaid" && isSuccessPage
+              {result.paymentStatus === "unpaid" && (isSuccessPage || isFailurePage)
                 ? "We checked with GreenBasket and are still waiting for Stripe's confirmation. You can check again shortly."
                 : paymentCopy.description}
             </p>
@@ -435,6 +487,7 @@ export function PaymentReturnPage({ kind }: { kind: ReturnKind }) {
       </CardContent>
 
       <ReturnActions
+        retryFailed={result.paymentStatus === "failed"}
         retry={
           result.paymentStatus === "unpaid"
             ? retryPaymentStatus
@@ -447,6 +500,10 @@ export function PaymentReturnPage({ kind }: { kind: ReturnKind }) {
             ? result.orderId
             : undefined
         }
+        resumeDirect={result.order.isDirectPurchase && result.order.items[0]
+          ? { productId: result.order.items[0].productId, quantity: result.order.items[0].quantity }
+          : undefined}
+        orderId={isFailurePage ? result.orderId : undefined}
       />
     </PaymentReturnShell>
   );

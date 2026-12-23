@@ -1,9 +1,11 @@
 "use client";
 
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
-import { LoaderCircle, LogOut, ShoppingBasket, TriangleAlert } from "lucide-react";
+import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
+import { LoaderCircle, LogOut, Menu, ShoppingBasket, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { Badge } from "@/components/ui/badge";
@@ -13,6 +15,7 @@ import {
   type LogoutController,
 } from "@/lib/auth-logout";
 import { getDashboardPath, getRoleLabel } from "@/lib/auth-roles";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 
 function getInitials(name: string): string {
   const parts = name
@@ -29,8 +32,10 @@ function getInitials(name: string): string {
  * Shared dashboard header: role-aware navigation, the signed-in profile, and a
  * Sign out action that uses the existing AuthProvider logout flow.
  */
-export function DashboardHeader() {
+export function DashboardHeader({ mobileNavigation }: { mobileNavigation: ReactNode }) {
   const router = useRouter();
+  const pathname = usePathname();
+  const [menuOpen, setMenuOpen] = useState(false);
   const { user, logout } = useAuth();
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState<string | null>(null);
@@ -58,14 +63,25 @@ export function DashboardHeader() {
 
   const dashboardPath = user ? getDashboardPath(user.role) : "/dashboard";
 
+  useEffect(() => setMenuOpen(false), [pathname]);
+
   function handleLogout() {
     void logoutController.logout();
   }
 
   return (
-    <header className="sticky top-0 z-40 border-b border-border/70 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/85">
-      <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+    <header className="sticky top-0 z-40 border-b border-[#e1e6dd] bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/90">
+      <div className="flex w-full items-center justify-between gap-3 px-4 py-3 sm:px-6">
         <div className="flex min-w-0 items-center gap-3">
+          <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
+            <SheetTrigger render={<Button type="button" variant="outline" size="icon" className="lg:hidden" aria-label="Open dashboard navigation" />}>
+              <Menu className="size-4" aria-hidden="true" />
+            </SheetTrigger>
+            <SheetContent side="left" className="w-[min(20rem,85vw)] p-4 lg:hidden">
+              <SheetHeader className="px-2 pb-3"><SheetTitle>Dashboard menu</SheetTitle></SheetHeader>
+              {mobileNavigation}
+            </SheetContent>
+          </Sheet>
           <Link
             href={dashboardPath}
             className="flex items-center gap-2.5 rounded-lg"

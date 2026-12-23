@@ -91,11 +91,11 @@ export function CustomerOrdersExperience() {
               </p>
             </div>
             <Link
-              href="/dashboard/customer"
-              className="inline-flex min-h-10 items-center gap-2 rounded-md px-3 text-sm font-semibold text-[#315b42] transition-colors hover:bg-[#e9eee4] motion-reduce:transition-none"
+              href="/shop"
+              className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-[#315b42] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#244b36] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#315b42] motion-reduce:transition-none"
             >
-              <ArrowLeft aria-hidden="true" className="size-4" />
-              Account overview
+              Continue shopping
+              <ArrowRight aria-hidden="true" className="size-4" />
             </Link>
           </div>
         </header>
@@ -122,7 +122,7 @@ export function CustomerOrdersExperience() {
               </Button>
             </div>
           ) : noOrders ? (
-            <div className="border-y border-[#dfe3d7] bg-[#fbfaf5] px-5 py-10 text-center sm:py-14">
+            <div className="rounded-2xl border border-[#dfe3d7] bg-white px-5 py-10 text-center shadow-sm sm:py-14">
               <ShoppingBasket
                 aria-hidden="true"
                 className="mx-auto size-9 text-[#7d907c]"
@@ -143,7 +143,7 @@ export function CustomerOrdersExperience() {
             </div>
           ) : data ? (
             <>
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-sm text-[#68766a]">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#dfe3d7] bg-white px-4 py-3 text-sm text-[#68766a] shadow-sm">
                 <p>
                   {data.pagination.total.toLocaleString("en-US")}{" "}
                   {data.pagination.total === 1 ? "order" : "orders"}
@@ -153,14 +153,14 @@ export function CustomerOrdersExperience() {
                   {data.pagination.totalPages}
                 </p>
               </div>
-              <div className="border-y border-[#dfe3d7] bg-[#fbfaf5] px-4 sm:px-6">
+              <div className="divide-y divide-[#e5e9e1] rounded-2xl border border-[#dfe3d7] bg-white px-4 shadow-sm sm:px-6">
                 {data.orders.map((order) => (
                   <CustomerOrderSummaryRow key={order.id} order={order} />
                 ))}
               </div>
               <nav
                 aria-label="Order history pages"
-                className="mt-5 flex items-center justify-between gap-3"
+                className="mt-5 flex items-center justify-between gap-3 rounded-xl border border-[#dfe3d7] bg-white p-3"
               >
                 <Button
                   type="button"

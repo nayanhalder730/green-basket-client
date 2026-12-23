@@ -4,9 +4,11 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   ClipboardList,
+  CreditCard,
   LayoutDashboard,
   Package,
   Store,
+  UserRound,
   UsersRound,
 } from "lucide-react";
 
@@ -36,6 +38,16 @@ const LINKS = [
     label: "Orders",
     icon: ClipboardList,
   },
+  {
+    href: "/dashboard/admin/transactions",
+    label: "Transactions",
+    icon: CreditCard,
+  },
+  {
+    href: "/dashboard/admin/profile",
+    label: "Profile",
+    icon: UserRound,
+  },
 ] as const;
 
 export function AdminNavigation() {
@@ -44,9 +56,9 @@ export function AdminNavigation() {
   return (
     <nav
       aria-label="Admin"
-      className="border-b border-[#d9dfd4] bg-[#f7f6ef]"
+      className="flex w-full flex-col gap-1"
     >
-      <div className="mx-auto flex w-full max-w-6xl gap-2 overflow-x-auto px-4 sm:px-6">
+      <div className="flex w-full flex-col gap-1">
         {LINKS.map(({ href, label, icon: Icon }) => {
           const isActive =
             pathname === href ||
@@ -58,10 +70,10 @@ export function AdminNavigation() {
               key={href}
               href={href}
               aria-current={isActive ? "page" : undefined}
-              className={`inline-flex min-h-12 shrink-0 items-center gap-2 border-b-2 px-3 text-sm transition-colors motion-reduce:transition-none ${
+              className={`inline-flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-sm transition-colors motion-reduce:transition-none ${
                 isActive
-                  ? "border-[#244b36] font-semibold text-[#244b36]"
-                  : "border-transparent text-[#68776b] hover:text-[#244b36]"
+                  ? "bg-[#edf4ed] font-semibold text-[#244b36]"
+                  : "text-[#68776b] hover:bg-[#f5f7f3] hover:text-[#244b36]"
               }`}
             >
               <Icon aria-hidden="true" className="size-4" />

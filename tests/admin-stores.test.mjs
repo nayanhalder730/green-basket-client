@@ -567,6 +567,7 @@ test("Admin store routes stay admin-only with responsive list, detail, and form 
   assert.match(navigation, /pathname\.startsWith\(`\$\{href\}\/`\)/);
   assert.match(listPage, /AdminStoresExperience/);
   assert.match(newPage, /AdminStoreFormExperience\s+mode="create"/);
+  assert.match(newPage, /export const instant = false/);
   assert.match(detailPage, /AdminStoreDetailExperience/);
   assert.match(detailPage, /await params/);
   assert.match(detailPage, /storeId=\{id\}/);

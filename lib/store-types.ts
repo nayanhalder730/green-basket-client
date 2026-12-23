@@ -29,3 +29,14 @@ export interface StoreListData {
 export interface StoreDetailData {
   store: Store;
 }
+
+/** Profile fields a store manager is allowed to update on their assigned store. */
+export interface StoreUpdateInput {
+  name: string;
+  description: string;
+  logo: string | null;
+  banner: string | null;
+  address: string;
+  phone: string;
+  email: string;
+}

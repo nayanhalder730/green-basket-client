@@ -11,8 +11,7 @@ export default function StoreManagerDashboardLayout({
 }) {
   return (
     <RoleGuard allow={STORE_MANAGER_ONLY} currentPath={STORE_MANAGER_DASHBOARD}>
-      <DashboardShell>
-        <StoreManagerNavigation />
+      <DashboardShell sidebar={<StoreManagerNavigation />}>
         {children}
       </DashboardShell>
     </RoleGuard>

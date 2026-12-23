@@ -5,24 +5,23 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
+  ArrowUpRight,
+  ClipboardList,
+  CirclePlus,
   LoaderCircle,
   Package,
   RefreshCw,
   ShoppingBag,
+  Store as StoreIcon,
 } from "lucide-react";
+import { useAuth } from "@/components/providers/AuthProvider";
 import { ProductImage } from "@/components/storefront/ProductImage";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { orderApi, productApi, storeApi } from "@/lib/api";
+import { orderApi, storeApi } from "@/lib/api";
 import type { OrderStatus, StoreOrderSummary } from "@/lib/order-types";
 import type { Store } from "@/lib/store-types";
-import {
-  calculateOrderStatistics,
-  calculateProductStatistics,
-  fetchAllPages,
-  ORDER_STATS_PAGE_SIZE,
-  PRODUCT_STATS_PAGE_SIZE,
-} from "@/lib/store-manager-utils";
+import type { StoreManagerDashboardStats } from "@/lib/store-manager-dashboard-types";
 import { formatProductPrice } from "@/lib/catalog-utils";
 
 type Resource<T> =
@@ -30,13 +29,8 @@ type Resource<T> =
   | { key: number; status: "error"; message: string }
   | { key: number; status: "ready"; value: T };
 
-type DashboardProducts = {
-  statistics: ReturnType<typeof calculateProductStatistics>;
-};
-
 type DashboardOrders = {
   orders: StoreOrderSummary[];
-  statistics: ReturnType<typeof calculateOrderStatistics>;
 };
 
 const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
@@ -49,18 +43,16 @@ const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
 };
 
 export function StoreManagerDashboardExperience() {
+  const { user } = useAuth();
   const [store, setStore] = useState<Resource<Store>>({
     key: 0,
     status: "loading",
   });
-  const [products, setProducts] = useState<Resource<DashboardProducts>>({
+  const [stats, setStats] = useState<Resource<StoreManagerDashboardStats>>({
     key: 0,
     status: "loading",
   });
-  const [orders, setOrders] = useState<Resource<DashboardOrders>>({
-    key: 0,
-    status: "loading",
-  });
+  const [orders, setOrders] = useState<Resource<DashboardOrders>>({ key: 0, status: "loading" });
   const [retry, setRetry] = useState(0);
 
   useEffect(() => {
@@ -83,59 +75,32 @@ export function StoreManagerDashboardExperience() {
         });
       });
 
-    void fetchAllPages(
-      async (page, limit, requestSignal) => {
-        const result = await productApi.getMyStoreProducts(
-          { page, limit },
-          requestSignal
-        );
-        return { items: result.products, pagination: result.pagination };
-      },
-      PRODUCT_STATS_PAGE_SIZE,
-      signal
-    )
-      .then(({ items, total }) => {
+    void orderApi.getStoreDashboardStats(signal)
+      .then((result) => {
         if (!signal.aborted) {
-          setProducts({
+          setStats({
             key: retry,
             status: "ready",
-            value: {
-              statistics: calculateProductStatistics(items, total),
-            },
+            value: result,
           });
         }
       })
       .catch((error: unknown) => {
         if (signal.aborted) return;
-        setProducts({
+        setStats({
           key: retry,
           status: "error",
-          message: getErrorMessage(error, "Product statistics are unavailable."),
+          message: getErrorMessage(error, "Dashboard statistics are unavailable."),
         });
       });
 
-    void fetchAllPages(
-      async (page, limit, requestSignal) => {
-        const result = await orderApi.getStoreOrders(
-          page,
-          limit,
-          undefined,
-          requestSignal
-        );
-        return { items: result.orders, pagination: result.pagination };
-      },
-      ORDER_STATS_PAGE_SIZE,
-      signal
-    )
-      .then(({ items, total }) => {
+    void orderApi.getStoreOrders(1, 5, undefined, signal)
+      .then((result) => {
         if (!signal.aborted) {
           setOrders({
             key: retry,
             status: "ready",
-            value: {
-              orders: items.slice(0, 5),
-              statistics: calculateOrderStatistics(items, total),
-            },
+            value: { orders: result.orders },
           });
         }
       })
@@ -144,7 +109,7 @@ export function StoreManagerDashboardExperience() {
         setOrders({
           key: retry,
           status: "error",
-          message: getErrorMessage(error, "Order statistics are unavailable."),
+          message: getErrorMessage(error, "Recent orders are unavailable."),
         });
       });
 
@@ -153,38 +118,39 @@ export function StoreManagerDashboardExperience() {
 
   const currentStore =
     store.key === retry ? store : { key: retry, status: "loading" as const };
-  const currentProducts =
-    products.key === retry
-      ? products
-      : { key: retry, status: "loading" as const };
+  const currentStats = stats.key === retry ? stats : { key: retry, status: "loading" as const };
   const currentOrders =
     orders.key === retry ? orders : { key: retry, status: "loading" as const };
 
   return (
     <main className="flex-1 bg-[#faf9f4] text-[#243c2e]">
       <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 sm:py-11">
-        <header className="mb-8 flex flex-col justify-between gap-4 border-b border-[#d9dfd4] pb-7 sm:flex-row sm:items-end">
+        <header className="mb-8 border-b border-[#d9dfd4] pb-7">
           <div>
             <p className="mb-2 text-[0.68rem] font-semibold tracking-[0.16em] text-[#748172] uppercase">
-              Store manager / overview
+              Store manager workspace
             </p>
             <h1 className="font-serif text-4xl leading-tight tracking-[-0.04em] text-[#1e3e2d] sm:text-5xl">
-              Your store, at a glance
+              Welcome back, {user?.name || "Store Manager"}
             </h1>
             <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[#67766a]">
-              A clear view of your catalog and the orders moving through your
-              store.
+              {currentStore.status === "ready"
+                ? `Here is the latest for ${currentStore.value.name}. Keep your catalog fresh and orders moving smoothly.`
+                : "A clear view of your assigned store, catalog and the orders moving through it."}
             </p>
           </div>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => setRetry((value) => value + 1)}
-            className="h-10 gap-2 self-start border-[#cbd4c8] bg-[#faf9f4] text-[#244b36] hover:bg-[#f0f1e9] sm:self-auto"
-          >
-            <RefreshCw className="size-4" aria-hidden="true" />
-            Refresh overview
-          </Button>
+          <div className="mt-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <QuickActions />
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setRetry((value) => value + 1)}
+              className="h-10 gap-2 self-start border-[#cbd4c8] bg-[#faf9f4] text-[#244b36] hover:bg-[#f0f1e9] sm:self-auto"
+            >
+              <RefreshCw className="size-4" aria-hidden="true" />
+              Refresh overview
+            </Button>
+          </div>
         </header>
 
         {currentStore.status === "loading" ? (
@@ -229,39 +195,39 @@ export function StoreManagerDashboardExperience() {
             title="Product health"
             id="product-statistics-heading"
           />
-          {currentProducts.status === "error" ? (
+          {currentStats.status === "error" ? (
             <StatisticsError
-              message={currentProducts.message}
+              message={currentStats.message}
               label="Product statistics"
             />
           ) : (
             <div className="grid grid-cols-2 border-y border-[#d9dfd4] sm:grid-cols-4">
               <Metric
                 label="Total products"
-                value={currentProducts.status === "ready" ? currentProducts.value.statistics.total : null}
+                value={currentStats.status === "ready" ? currentStats.value.products.total : null}
                 detail="All catalog records"
               />
               <Metric
                 label="Available"
-                value={currentProducts.status === "ready" ? currentProducts.value.statistics.available : null}
+                value={currentStats.status === "ready" ? currentStats.value.products.available : null}
                 detail="Active · stock above zero"
               />
               <Metric
                 label="Low stock"
-                value={currentProducts.status === "ready" ? currentProducts.value.statistics.lowStock : null}
-                detail="Active · 1–5 units"
+                value={currentStats.status === "ready" ? currentStats.value.products.lowStock : null}
+                detail={currentStats.status === "ready" ? `Active · 1–${currentStats.value.products.lowStockThreshold} units` : "Active products"}
                 tone="amber"
               />
               <Metric
                 label="Out of stock"
-                value={currentProducts.status === "ready" ? currentProducts.value.statistics.outOfStock : null}
+                value={currentStats.status === "ready" ? currentStats.value.products.outOfStock : null}
                 detail="Active · zero units"
                 tone="rust"
               />
             </div>
           )}
-          {currentProducts.status === "loading" ? (
-            <LoadingNote>Loading every product page for accurate counts…</LoadingNote>
+          {currentStats.status === "loading" ? (
+            <LoadingNote>Loading store statistics…</LoadingNote>
           ) : null}
         </section>
 
@@ -272,41 +238,35 @@ export function StoreManagerDashboardExperience() {
             title="Order pulse"
             id="order-statistics-heading"
           />
-          {currentOrders.status === "error" ? (
-            <StatisticsError message={currentOrders.message} label="Order statistics" />
+          {currentStats.status === "error" ? (
+            <StatisticsError message={currentStats.message} label="Order statistics" />
           ) : (
-            <div className="grid grid-cols-2 border-y border-[#d9dfd4] sm:grid-cols-5">
+            <div className="grid grid-cols-2 border-y border-[#d9dfd4] sm:grid-cols-4">
               <Metric
                 label="Total orders"
-                value={currentOrders.status === "ready" ? currentOrders.value.statistics.total : null}
+                value={currentStats.status === "ready" ? currentStats.value.orders.total : null}
                 detail="All store orders"
               />
               <Metric
                 label="Pending"
-                value={currentOrders.status === "ready" ? currentOrders.value.statistics.pending : null}
+                value={currentStats.status === "ready" ? currentStats.value.orders.pending : null}
                 detail="Awaiting confirmation"
                 tone="amber"
               />
               <Metric
-                label="In progress"
-                value={currentOrders.status === "ready" ? currentOrders.value.statistics.inProgress : null}
-                detail="Confirmed through delivery"
+                label="Completed"
+                value={currentStats.status === "ready" ? currentStats.value.orders.completed : null}
+                detail="Delivered orders"
               />
               <Metric
-                label="Delivered"
-                value={currentOrders.status === "ready" ? currentOrders.value.statistics.delivered : null}
-                detail="Completed"
-              />
-              <Metric
-                label="Cancelled"
-                value={currentOrders.status === "ready" ? currentOrders.value.statistics.cancelled : null}
-                detail="Cancelled orders"
-                tone="rust"
+                label="Total sales"
+                value={currentStats.status === "ready" ? formatProductPrice(currentStats.value.sales.total) : null}
+                detail={currentStats.status === "ready" ? `Paid completed orders: ${currentStats.value.sales.successfulOrderCount}` : "Delivered and paid orders"}
               />
             </div>
           )}
-          {currentOrders.status === "loading" ? (
-            <LoadingNote>Loading every order page for accurate counts…</LoadingNote>
+          {currentStats.status === "loading" ? (
+            <LoadingNote>Loading store statistics…</LoadingNote>
           ) : null}
         </section>
 
@@ -403,6 +363,31 @@ function StoreOverview({ store }: { store: Store }) {
   );
 }
 
+function QuickActions() {
+  const actions = [
+    { href: "/dashboard/store-manager/products", label: "Manage products", icon: Package },
+    { href: "/dashboard/store-manager/products/new", label: "Add product", icon: CirclePlus },
+    { href: "/dashboard/store-manager/orders", label: "Manage orders", icon: ClipboardList },
+    { href: "/dashboard/store-manager/profile", label: "Store profile", icon: StoreIcon },
+  ] as const;
+
+  return (
+    <nav aria-label="Store management shortcuts" className="flex flex-wrap gap-2">
+      {actions.map(({ href, label, icon: Icon }) => (
+        <Link
+          key={href}
+          href={href}
+          className="inline-flex min-h-10 items-center gap-2 border border-[#cbd4c8] bg-white/75 px-3 text-xs font-semibold text-[#315b42] transition-colors hover:bg-[#edf2e9] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#315b42] motion-reduce:transition-none"
+        >
+          <Icon aria-hidden="true" className="size-4" />
+          {label}
+          <ArrowUpRight aria-hidden="true" className="size-3.5 opacity-60" />
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
 function SectionHeading({
   icon,
   eyebrow,
@@ -438,7 +423,7 @@ function Metric({
   tone = "green",
 }: {
   label: string;
-  value: number | null;
+  value: number | string | null;
   detail: string;
   tone?: "green" | "amber" | "rust";
 }) {
@@ -456,7 +441,8 @@ function Metric({
         className={`mt-2 font-serif text-3xl tabular-nums tracking-tight ${numberColor}`}
         aria-live={value === null ? "polite" : undefined}
       >
-        {value ?? <span className="text-base text-[#899287]">Loading</span>}
+        {value ?? <span aria-hidden="true" className="inline-block h-8 w-20 animate-pulse bg-[#e9ece5] align-middle motion-reduce:animate-none" />}
+        {value === null ? <span className="sr-only">Loading {label}</span> : null}
       </p>
       <p className="mt-1 text-[0.68rem] text-[#869084]">{detail}</p>
     </div>

@@ -81,7 +81,6 @@ export function isValidStripeCheckoutUrl(value: unknown): value is string {
       url.port === "" &&
       !url.username &&
       !url.password &&
-      !url.hash &&
       url.pathname.length > 1
     );
   } catch {

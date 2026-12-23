@@ -4,11 +4,15 @@ import type {
   PasswordResetResponseData,
   RegisterPayload,
   ResetPasswordPayload,
+  UpdateProfilePayload,
+  UploadImageResponseData,
   UserResponseData,
 } from "@/lib/auth-types";
 import type { AddCartItemPayload, CartData, UpdateCartItemPayload } from "@/lib/cart-types";
 import type { PaymentResult } from "@/lib/payment-types";
 import type {
+  BuyNowPayload,
+  CheckoutQuoteData,
   CreateCodOrderPayload,
   CreateStripeCheckoutPayload,
   CustomerOrderData,
@@ -27,7 +31,11 @@ import type {
   ProductUpdatePayload,
   ProductWritePayload,
 } from "@/lib/product-types";
-import type { StoreDetailData, StoreListData } from "@/lib/store-types";
+import type {
+  StoreDetailData,
+  StoreListData,
+  StoreUpdateInput,
+} from "@/lib/store-types";
 import type {
   AdminDashboardStats,
   AdminManager,
@@ -54,6 +62,11 @@ import type {
   AdminOrderListData,
   AdminOrderListQuery,
 } from "@/lib/admin-order-types";
+import type {
+  AdminTransactionListData,
+  AdminTransactionListQuery,
+} from "@/lib/admin-transaction-types";
+import type { StoreManagerDashboardStats } from "@/lib/store-manager-dashboard-types";
 import type {
   AssistantRequest,
   AssistantResponseData,
@@ -101,6 +114,8 @@ function assertValidCartQuantity(quantity: number): void {
  */
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const hasBody = options.body !== undefined && options.body !== null;
+  const isFormDataBody =
+    typeof FormData !== "undefined" && options.body instanceof FormData;
 
   let response: Response;
   try {
@@ -110,7 +125,9 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
       cache: "no-store",
       headers: {
         Accept: "application/json",
-        ...(hasBody ? { "Content-Type": "application/json" } : {}),
+        ...(hasBody && !isFormDataBody
+          ? { "Content-Type": "application/json" }
+          : {}),
         ...options.headers,
       },
     });
@@ -210,6 +227,11 @@ async function getAdminStoresAcrossPages(
 
 export const authApi = {
   getMe: () => request<UserResponseData>("/api/auth/me"),
+  updateProfile: (payload: UpdateProfilePayload) =>
+    request<UserResponseData>("/api/auth/me", {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
   login: (payload: LoginPayload) =>
     request<UserResponseData>("/api/auth/login", {
       method: "POST",
@@ -235,9 +257,25 @@ export const authApi = {
   logout: () => request<void>("/api/auth/logout", { method: "POST" }),
 };
 
+export const uploadApi = {
+  uploadImage: (file: File) => {
+    const formData = new FormData();
+    formData.append("image", file);
+    return request<UploadImageResponseData>("/api/uploads/image", {
+      method: "POST",
+      body: formData,
+    });
+  },
+};
+
 export const paymentApi = {
   createCheckoutSession: (payload: CreateStripeCheckoutPayload) =>
     request<StripeCheckoutData>("/api/payments/checkout-session", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  createBuyNowCheckoutSession: (payload: BuyNowPayload) =>
+    request<StripeCheckoutData>("/api/payments/buy-now/checkout-session", {
       method: "POST",
       body: JSON.stringify(payload),
     }),
@@ -398,6 +436,20 @@ export const adminApi = {
       `/api/admin/orders/${encodeURIComponent(orderId)}`,
       { signal }
     ),
+  getTransactions: (
+    query: AdminTransactionListQuery = {},
+    signal?: AbortSignal
+  ) => {
+    const params = new URLSearchParams();
+    if (query.page !== undefined) params.set("page", String(query.page));
+    if (query.limit !== undefined) params.set("limit", String(query.limit));
+    if (query.paymentStatus) params.set("paymentStatus", query.paymentStatus);
+    const queryString = params.toString();
+    return request<AdminTransactionListData>(
+      `/api/admin/transactions${queryString ? `?${queryString}` : ""}`,
+      { signal }
+    );
+  },
   getManagers: (query: AdminManagerListQuery = {}, signal?: AbortSignal) =>
     request<AdminManagerListData>(buildAdminManagerListPath(query), { signal }),
   getManagersAcrossPages: getAdminManagersAcrossPages,
@@ -433,8 +485,18 @@ export const adminApi = {
 };
 
 export const orderApi = {
+  getCheckoutQuote: (payload?: Pick<BuyNowPayload, "productId" | "quantity">) =>
+    request<CheckoutQuoteData>("/api/orders/quote", {
+      method: "POST",
+      body: JSON.stringify(payload ?? {}),
+    }),
   createCodOrder: (payload: CreateCodOrderPayload) =>
     request<CustomerOrderData>("/api/orders", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  createBuyNowCodOrder: (payload: BuyNowPayload) =>
+    request<CustomerOrderData>("/api/orders/buy-now", {
       method: "POST",
       body: JSON.stringify(payload),
     }),
@@ -452,6 +514,28 @@ export const orderApi = {
       `/api/orders/my/${encodeURIComponent(orderId)}`,
       { signal }
     ),
+  getMyInvoice: async (orderId: string, signal?: AbortSignal) => {
+    const response = await fetch(
+      `${API_BASE_URL}/api/orders/my/${encodeURIComponent(orderId)}/invoice`,
+      { credentials: "include", cache: "no-store", signal, headers: { Accept: "application/pdf" } }
+    );
+    if (!response.ok) {
+      let message = "Invoice download failed. Try again.";
+      try {
+        const payload = await response.json() as ApiEnvelope<unknown>;
+        if (typeof payload.message === "string") message = payload.message;
+      } catch { /* Keep the safe fallback for non-JSON errors. */ }
+      throw new ApiRequestError(message, response.status);
+    }
+    const blob = await response.blob();
+    if (blob.type !== "application/pdf") {
+      throw new ApiRequestError("The server did not return a PDF invoice.", response.status);
+    }
+    const disposition = response.headers.get("Content-Disposition") ?? "";
+    const filename = disposition.match(/filename="?([^";]+)"?/i)?.[1]
+      ?? `GreenBasket-Invoice-${orderId}.pdf`;
+    return { blob, filename };
+  },
   cancelMyOrder: (orderId: string, signal?: AbortSignal) =>
     request<CustomerOrderData>(
       `/api/orders/my/${encodeURIComponent(orderId)}/cancel`,
@@ -472,6 +556,10 @@ export const orderApi = {
       signal,
     });
   },
+  getStoreDashboardStats: (signal?: AbortSignal) =>
+    request<StoreManagerDashboardStats>("/api/orders/store/dashboard-stats", {
+      signal,
+    }),
   getStoreOrderDetails: (orderId: string, signal?: AbortSignal) =>
     request<StoreOrderDetailData>(
       `/api/orders/store/${encodeURIComponent(orderId)}`,
@@ -562,6 +650,12 @@ export const storeApi = {
     }),
   getMyStore: (signal?: AbortSignal) =>
     request<StoreDetailData>("/api/stores/my-store", { signal }),
+  updateMyStore: (payload: StoreUpdateInput, signal?: AbortSignal) =>
+    request<StoreDetailData>("/api/stores/my-store", {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+      signal,
+    }),
 };
 
 export const cartApi = {

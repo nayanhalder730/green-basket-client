@@ -1039,7 +1039,9 @@ test("Admin product routes stay admin-only with responsive list, detail, form, a
   assert.match(form, /submitLock\.current/);
   assert.match(form, /role="alert"/);
   assert.match(form, /ProductImage/);
-  assert.match(form, /parseAdminProductImages/);
+  assert.match(form, /ImageUploader/);
+  assert.match(form, /imageUrls/);
+  assert.match(form, /uploadsPending/);
   assert.match(form, /activeStoreIds/);
   assert.match(form, /isSubmitting/);
   assert.match(form, /No active Stores are available/);

@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 
 import { ApiRequestError, paymentApi } from "../lib/api.ts";
 import {
@@ -191,4 +192,16 @@ test("polling aborts during a wait and does not issue another request", async ()
     (error) => error.name === "AbortError"
   );
   assert.equal(calls, 1);
+});
+
+test("payment return screen requires persisted paid status for invoice and exposes safe retry links", async () => {
+  const source = await readFile(
+    new URL("../components/payments/PaymentReturnPage.tsx", import.meta.url),
+    "utf8"
+  );
+  assert.match(source, /result\.paymentStatus === "paid" \? <InvoiceDownloadButton/);
+  assert.match(source, /retryFailed=\{result\.paymentStatus === "failed"\}/);
+  assert.match(source, /retry_payment=1/);
+  assert.match(source, /result\.order\.transactionId/);
+  assert.match(source, /result\.order\.deliveryInfo/);
 });

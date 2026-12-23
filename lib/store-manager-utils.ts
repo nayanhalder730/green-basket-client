@@ -7,10 +7,94 @@ import type {
   Product,
   ProductWritePayload,
 } from "@/lib/product-types";
+import type { Store, StoreUpdateInput } from "@/lib/store-types";
 
 export const PRODUCT_STATS_PAGE_SIZE = 60;
 export const ORDER_STATS_PAGE_SIZE = 50;
 export const MANAGER_PRODUCT_LIST_PAGE_SIZE = 12;
+
+export interface StoreProfileFormValues {
+  name: string;
+  description: string;
+  logo: string;
+  banner: string;
+  address: string;
+  phone: string;
+  email: string;
+}
+
+export type StoreProfileFormErrors = Partial<
+  Record<keyof StoreProfileFormValues, string>
+>;
+
+export function storeProfileValuesFromStore(
+  store: Pick<
+    Store,
+    "name" | "description" | "logo" | "banner" | "address" | "phone" | "email"
+  >
+): StoreProfileFormValues {
+  return {
+    name: store.name,
+    description: store.description,
+    logo: store.logo ?? "",
+    banner: store.banner ?? "",
+    address: store.address,
+    phone: store.phone,
+    email: store.email,
+  };
+}
+
+export function validateStoreProfile(values: StoreProfileFormValues): {
+  errors: StoreProfileFormErrors;
+  payload?: StoreUpdateInput;
+} {
+  const errors: StoreProfileFormErrors = {};
+  const name = values.name.trim();
+  const description = values.description.trim();
+  const logo = values.logo.trim();
+  const banner = values.banner.trim();
+  const address = values.address.trim();
+  const phone = values.phone.trim();
+  const email = values.email.trim().toLowerCase();
+  const isHttpUrl = (value: string) => /^https?:\/\/\S+$/i.test(value);
+
+  if (name.length < 2 || name.length > 100) {
+    errors.name = "Store name must be between 2 and 100 characters.";
+  }
+  if (description.length < 10 || description.length > 2000) {
+    errors.description = "Description must be between 10 and 2000 characters.";
+  }
+  if (logo && !isHttpUrl(logo)) {
+    errors.logo = "Logo must be a valid HTTP or HTTPS URL.";
+  }
+  if (banner && !isHttpUrl(banner)) {
+    errors.banner = "Banner must be a valid HTTP or HTTPS URL.";
+  }
+  if (address.length < 5 || address.length > 300) {
+    errors.address = "Address must be between 5 and 300 characters.";
+  }
+  if (!/^\+?[0-9][0-9\s\-()]{6,19}$/.test(phone)) {
+    errors.phone = "Enter a valid store phone number.";
+  }
+  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    errors.email = "Enter a valid email address (up to 254 characters).";
+  }
+
+  if (Object.keys(errors).length > 0) return { errors };
+
+  return {
+    errors,
+    payload: {
+      name,
+      description,
+      logo: logo || null,
+      banner: banner || null,
+      address,
+      phone,
+      email,
+    },
+  };
+}
 
 export interface PageResult<T> {
   items: T[];

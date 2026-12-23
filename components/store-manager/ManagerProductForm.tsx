@@ -1,10 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import Link from "next/link";
 import { LoaderCircle, Plus, X } from "lucide-react";
 import { ProductImage } from "@/components/storefront/ProductImage";
+import { ImageUploader } from "@/components/ui/ImageUploader";
+import { isImageUploadBlocked } from "@/lib/image-upload-controller";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -46,6 +48,11 @@ export function ManagerProductForm({
   const [errors, setErrors] = useState<ProductFormErrors>({});
   const [serverError, setServerError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [imageUrls, setImageUrls] = useState<string[]>(() =>
+    product?.images ?? []
+  );
+  const [uploadsPending, setUploadsPending] = useState(false);
+  const submitLock = useRef(false);
 
   function updateField(field: keyof ProductFormValues, value: string) {
     setValues((current) => ({ ...current, [field]: value }));
@@ -55,7 +62,11 @@ export function ManagerProductForm({
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (isSubmitting) return;
+    if (submitLock.current) return;
+    if (uploadsPending) {
+      setServerError("Please wait for image uploads to complete before saving.");
+      return;
+    }
 
     const validation = validateProductForm(values);
     setErrors(validation.errors);
@@ -63,8 +74,12 @@ export function ManagerProductForm({
     if (!validation.payload) return;
 
     setIsSubmitting(true);
+    submitLock.current = true;
     try {
-      await onSubmit(validation.payload);
+      await onSubmit({
+        ...validation.payload,
+        images: imageUrls,
+      });
     } catch (error) {
       setServerError(
         error instanceof Error
@@ -72,14 +87,10 @@ export function ManagerProductForm({
           : "The product could not be saved. Please try again."
       );
     } finally {
+      submitLock.current = false;
       setIsSubmitting(false);
     }
   }
-
-  const imageUrls = values.images
-    .split(/\r?\n/)
-    .map((image) => image.trim())
-    .filter(Boolean);
 
   return (
     <form
@@ -226,20 +237,24 @@ export function ManagerProductForm({
           </Field>
           <Field
             id="product-images"
-            label="Image URLs"
-            hint="Add one HTTP or HTTPS URL per line, up to 10 images."
+            label="Product images"
+            hint="Upload up to 10 images (2 MB each, JPEG/PNG/WebP)."
             error={errors.images}
             className="sm:col-span-2"
           >
-            <textarea
+            <ImageUploader
               id="product-images"
-              rows={5}
-              value={values.images}
-              onChange={(event) => updateField("images", event.target.value)}
-              aria-invalid={Boolean(errors.images)}
-              aria-describedby={errors.images ? "product-images-error" : undefined}
-              placeholder="https://example.com/product.jpg"
-              className="min-h-28 w-full rounded-lg border border-input bg-transparent px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive"
+              label="Product images"
+              hint="Upload up to 10 images (2 MB each, JPEG/PNG/WebP)."
+              value={imageUrls}
+              onChange={setImageUrls}
+              onStatusChange={(status) =>
+                setUploadsPending(isImageUploadBlocked(status))
+              }
+              error={errors.images}
+              maxFiles={10}
+              acceptMultiple={true}
+              disabled={isSubmitting}
             />
           </Field>
         </div>
@@ -303,12 +318,12 @@ export function ManagerProductForm({
         ) : (
           <div className="flex aspect-[4/3] flex-col items-center justify-center gap-2 border border-dashed border-[#cbd4c8] bg-[#f5f4ed] px-4 text-center text-sm text-[#718071]">
             <X className="size-5" aria-hidden="true" />
-            Add a URL to preview an image.
+            Upload an image to preview it.
           </div>
         )}
         <p className="text-xs leading-relaxed text-[#718071]">
-          Images are loaded from the URLs you provide. No image files or upload
-          credentials are sent by this form.
+          Images are uploaded securely and stored by GreenBasket. Existing
+          images remain unless you remove them.
         </p>
       </aside>
     </form>

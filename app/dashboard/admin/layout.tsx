@@ -11,8 +11,7 @@ export default function AdminDashboardLayout({
 }) {
   return (
     <RoleGuard allow={ADMIN_ONLY} currentPath={ADMIN_DASHBOARD}>
-      <DashboardShell>
-        <AdminNavigation />
+      <DashboardShell sidebar={<AdminNavigation />}>
         {children}
       </DashboardShell>
     </RoleGuard>

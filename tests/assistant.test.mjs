@@ -205,7 +205,7 @@ test("catalogue links and availability labels require real returned products", (
   );
 });
 
-test("assistant errors retain useful rate-limit and provider messages", () => {
+test("assistant errors retain rate-limit messages and provide clear retry fallbacks", () => {
   assert.equal(
     getAssistantErrorMessage(
       new ApiRequestError("Try again soon.", 429)
@@ -216,13 +216,13 @@ test("assistant errors retain useful rate-limit and provider messages", () => {
     getAssistantErrorMessage(
       new ApiRequestError("Service unavailable.", 503)
     ),
-    "Service unavailable."
+    "I couldn't reach the grocery assistant just now. Your question is still here. Please try again shortly."
   );
   assert.equal(
     getAssistantErrorMessage(
       new ApiRequestError("Request timed out.", 504)
     ),
-    "Request timed out."
+    "The grocery assistant took too long to respond. Your question is still here. Please try again."
   );
   assert.match(
     getAssistantErrorMessage(new Error("private provider detail")),
@@ -233,8 +233,10 @@ test("assistant errors retain useful rate-limit and provider messages", () => {
 test("assistant UI renders structured catalogue data and supports accessible responsive retry", () => {
   const component = read("components/storefront/StorefrontAssistant.tsx");
   const layout = read("app/(storefront)/layout.tsx");
+  const frame = read("components/storefront/StorefrontFrame.tsx");
 
-  assert.ok(layout.includes("<StorefrontAssistant />"));
+  assert.ok(layout.includes("<StorefrontFrame"));
+  assert.ok(frame.includes("<StorefrontAssistant />"));
   assert.ok(component.includes("content: response.reply"));
   for (const field of [
     "response.recommendations",

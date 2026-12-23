@@ -240,7 +240,7 @@ test("dashboard layouts render the correct role guard and shared dashboard shell
   for (const [file, allowConstant, pathConstant] of cases) {
     const source = read(file);
     assert.match(source, /<RoleGuard/);
-    assert.ok(source.includes("<DashboardShell>"));
+    assert.match(source, /<DashboardShell\s+sidebar=\{</);
     assert.ok(source.includes(allowConstant), `${file} must use ${allowConstant}`);
     assert.ok(source.includes(pathConstant), `${file} must use ${pathConstant}`);
   }
